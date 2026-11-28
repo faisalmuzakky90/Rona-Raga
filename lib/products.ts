@@ -1,0 +1,188 @@
+export interface Product {
+  id: string;
+  brand: string;
+  name: string;
+  shortName: string;
+  category: 'makeup' | 'skincare';
+  subCategory: string;
+  price: number;
+  priceFormatted: string;
+  originalPrice?: number;
+  originalPriceFormatted?: string;
+  discount?: string;
+  volume: string;
+  sizes?: { label: string; price: number; originalPrice?: number }[];
+  rating: number;
+  reviewCount: number;
+  recommendCount: number;
+  image: string;
+  shade?: string;
+  description?: string;
+  benefits?: string[];
+  howToUse?: string[];
+  ingredients?: string;
+}
+
+export const PRODUCTS: Product[] = [
+  {
+    id: 'skintific-niacinamide-serum',
+    brand: 'SKINTIFIC',
+    name: '10% Niacinamide Serum',
+    shortName: '10% Niacinamide Serum',
+    category: 'skincare',
+    subCategory: 'Face Serum',
+    price: 117000,
+    priceFormatted: 'Rp117.000',
+    originalPrice: 195000,
+    originalPriceFormatted: 'Rp195.000',
+    discount: '-40%',
+    volume: '20 ml',
+    sizes: [
+      { label: '20 ml', price: 117000, originalPrice: 195000 },
+      { label: '50 ml', price: 189000, originalPrice: 289000 },
+    ],
+    rating: 4.7,
+    reviewCount: 2472,
+    recommendCount: 2463,
+    image: '/images/skintific-serum.png',
+    description:
+      'Face serum dengan Royal DSM Niacinamide, Hyaluronic Acid, Ceramide, Centella, dan AHA yang bantu mencerahkan kulit, meratakan warna kulit, sekaligus menjaga skin barrier dan kelembapan.',
+    benefits: [
+      'Hyaluronic Acid, menghidrasi dan menjaga kelembapan kulit',
+      'Ceramide, menjaga skin barrier tetap sehat',
+      'Centella, menenangkan kulit',
+      'Niacinamide, mencerahkan dan meratakan tampilan warna kulit',
+      'AHA, mengangkat sel kulit mati',
+      'Targeted Skin Care, merawat permasalahan kulit secara spesifik',
+    ],
+    howToUse: [
+      'Bersihkan wajah, lalu gunakan toner.',
+      'Aplikasikan beberapa tetes pada area wajah dan leher.',
+      'Ratakan dan tepuk perlahan hingga meresap, lalu lanjutkan dengan pelembap.',
+      'Gunakan sunscreen pada pagi hari.',
+    ],
+    ingredients: 'Royal DSM Niacinamide 10%, Hyaluronic Acid, Ceramide, Centella, dan AHA.',
+  },
+  {
+    id: 'the-ordinary-niacinamide',
+    brand: 'The Ordinary',
+    name: 'Ordinary Niacinamide 10% + Zinc 1% Serum',
+    shortName: 'Ordinary Niacinami...',
+    category: 'skincare',
+    subCategory: 'Face Serum',
+    price: 92000,
+    priceFormatted: 'Rp 92.000',
+    volume: '30 mL',
+    rating: 5.0,
+    reviewCount: 1840,
+    recommendCount: 1790,
+    image: '/images/product-img.png',
+    description:
+      'High-strength vitamin and mineral blemish formula with 10% Niacinamide and 1% Zinc PCA to visibly regulate sebum and minimize pores.',
+    howToUse: ['Apply to entire face morning and evening before heavier creams.'],
+    ingredients: 'Aqua, Niacinamide, Pentylene Glycol, Zinc PCA, Dimethyl Isosorbide.',
+  },
+  {
+    id: 'make-over-two-way-cake',
+    brand: 'Make Over',
+    name: 'Perfect Cover Two Way Cake',
+    shortName: 'Perfect Cover Two ...',
+    category: 'makeup',
+    subCategory: 'Face',
+    price: 87000,
+    priceFormatted: 'Rp 87.000',
+    volume: '12 gr',
+    rating: 4.9,
+    reviewCount: 1520,
+    recommendCount: 1480,
+    image: '/images/makeover-powder.png',
+    description:
+      'Ultra-fine compact powder with high coverage that blends smoothly to give a flawless matte finish all day.',
+    howToUse: ['Apply evenly on face using the included sponge, dry or damp.'],
+    ingredients: 'Talc, Mica, Titanium Dioxide, Dimethicone, Squalane.',
+  },
+  {
+    id: 'timephoria-navi-eyeshadow',
+    brand: 'TIMEPHORIA',
+    name: 'Navi Eyeshadow Palette',
+    shortName: 'Navi Eyeshadow Palette',
+    category: 'makeup',
+    subCategory: 'Eyes',
+    price: 149250,
+    priceFormatted: 'Rp149.250',
+    originalPrice: 199000,
+    originalPriceFormatted: 'Rp199.000',
+    discount: '-25%',
+    volume: '12 gr',
+    shade: '001 Abyss',
+    rating: 4.8,
+    reviewCount: 640,
+    recommendCount: 615,
+    image: '/images/navi-eyeshadow.png',
+    description:
+      'Multi-finish eyeshadow palette featuring velvety mattes and luminous shimmers in cool cosmic tones.',
+    howToUse: ['Apply matte shades to crease and shimmer shades to lid with brush or finger.'],
+    ingredients: 'Mica, Talc, Silica, Dimethicone, Magnesium Stearate.',
+  },
+  {
+    id: 'illiyoon-ceramide-lotion',
+    brand: 'ILLIYOON',
+    name: 'Ceramide Ato Lotion',
+    shortName: 'Ceramide Ato Lotion',
+    category: 'skincare',
+    subCategory: 'Moisturizer',
+    price: 194250,
+    priceFormatted: 'Rp194.250',
+    originalPrice: 259000,
+    originalPriceFormatted: 'Rp259.000',
+    discount: '-25%',
+    volume: '350 ml',
+    rating: 4.8,
+    reviewCount: 980,
+    recommendCount: 940,
+    image: '/images/ceramide-lotion.png',
+    description: 'Gentle barrier-strengthening moisturizing lotion formulated with Ceramide Skin Complex.',
+  },
+  {
+    id: 'skintific-brightening-cleanser',
+    brand: 'SKINTIFIC',
+    name: 'Niacinamide Brightening Cleanser',
+    shortName: 'Niacinamide Brightening...',
+    category: 'skincare',
+    subCategory: 'Cleanser',
+    price: 93400,
+    priceFormatted: 'Rp93.400',
+    originalPrice: 159000,
+    originalPriceFormatted: 'Rp159.000',
+    discount: '-40%',
+    volume: '80 ml',
+    rating: 4.9,
+    reviewCount: 1120,
+    recommendCount: 1090,
+    image: '/images/skintific-serum.png',
+    description: 'Creamy facial cleanser infused with Niacinamide and Alpha Arbutin for brighter, clean skin.',
+  },
+  {
+    id: 'skintific-moisture-gel',
+    brand: 'SKINTIFIC',
+    name: '5X Niacinamide Brightening Moisture Gel',
+    shortName: '5X Niacinamide Brighten...',
+    category: 'skincare',
+    subCategory: 'Moisturizer',
+    price: 135650,
+    priceFormatted: 'Rp135.650',
+    originalPrice: 219000,
+    originalPriceFormatted: 'Rp219.000',
+    discount: '-38%',
+    volume: '30 gr',
+    rating: 4.7,
+    reviewCount: 1340,
+    recommendCount: 1290,
+    image: '/images/skintific-serum.png',
+    description: 'Lightweight gel moisturizer with MSH Niacinamide, Alpha Arbutin, and Tranexamic Acid.',
+  },
+];
+
+export function formatRupiah(amount: number): string {
+  return 'Rp' + amount.toLocaleString('id-ID');
+}

@@ -1,0 +1,37 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Montserrat:wght@300;400;500;600;700&family=Merriweather:wght@700&display=swap');
+@import "tailwindcss";
+
+:root {
+  --color-primary: #6d3b47;
+  --color-primary-light: #f4eff3;
+  --color-primary-pale: #e5dce2;
+  --color-gold: #e4be44;
+  --color-bg: #fcfbfd;
+  --color-sidebar: #f4eff3;
+  --color-text: #1f181d;
+  --color-text-muted: #665b63;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--color-bg);
+  font-family: 'Montserrat', sans-serif;
+  color: var(--color-text);
+}
+
+.font-playfair {
+  font-family: 'Playfair Display', serif;
+}
+
+.font-merriweather {
+  font-family: 'Merriweather', serif;
+}
+
+.font-montserrat {
+  font-family: 'Montserrat', sans-serif;
+}

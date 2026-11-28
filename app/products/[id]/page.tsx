@@ -1,0 +1,524 @@
+'use client';
+
+import Link from 'next/link';
+import Image from 'next/image';
+import { useState, Suspense } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
+import { PRODUCTS, formatRupiah } from '@/lib/products';
+import { useStore } from '@/context/StoreContext';
+
+const INITIAL_REVIEWS = [
+  {
+    name: 'mamira setiadi',
+    avatar: '/images/avatar-mamira.png',
+    rating: 4.8,
+    variant: '20 ml',
+    text: 'Awalnya sempat ragu mau coba karena kadar Niacinamide-nya 10%, takut agak cekit di kulit. Ternyata pas dipakai malah kalem banget, mudah...',
+  },
+  {
+    name: 'HurulAini Nurqamaradillah',
+    avatar: '/images/avatar-hurul.png',
+    rating: 4.8,
+    variant: '20 ml',
+    text: 'bagusss tapi biasa aja sih di aku , teksturnya pas ada sensi jelek gitu loh, tapi juga bukan yg bagus bgt... biasa ajaaa, okee oke aja sihhh...',
+  },
+];
+
+function ProductDetailContent() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const { addToCart, isLoggedIn } = useStore();
+
+  const product = PRODUCTS.find(p => p.id === params?.id) || PRODUCTS[0];
+  const [selectedSize, setSelectedSize] = useState(0);
+  const [qty, setQty] = useState(1);
+  const [addedFeedback, setAddedFeedback] = useState(false);
+  const [reviewTab, setReviewTab] = useState<'semua' | 'expert' | 'shopper' | 'photos'>('semua');
+  const [userRating, setUserRating] = useState(0);
+  const [reviewText, setReviewText] = useState('');
+  const [reviews, setReviews] = useState(INITIAL_REVIEWS);
+
+  const activeSize = product.sizes ? product.sizes[selectedSize] : { label: product.volume, price: product.price, originalPrice: product.originalPrice };
+  const subtotal = activeSize.price * qty;
+
+  const handleAddToCart = () => {
+    addToCart({
+      id: `${product.id}-${activeSize.label}`,
+      brand: product.brand,
+      name: product.name,
+      shade: activeSize.label,
+      price: activeSize.price,
+      originalPrice: activeSize.originalPrice,
+      discount: product.discount,
+      qty,
+      image: product.image,
+    });
+    setAddedFeedback(true);
+    setTimeout(() => setAddedFeedback(false), 1800);
+  };
+
+  const handleCheckoutNow = () => {
+    handleAddToCart();
+    router.push('/checkout');
+  };
+
+  const handleSendReview = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewText.trim()) return;
+    setReviews([
+      {
+        name: 'Alya Putri',
+        avatar: '/images/avatar-mamira.png',
+        rating: userRating || 5.0,
+        variant: activeSize.label,
+        text: reviewText,
+      },
+      ...reviews,
+    ]);
+    setReviewText('');
+    setUserRating(0);
+  };
+
+  const peopleAlsoBuy = PRODUCTS.filter(p => p.id !== product.id).slice(0, 3);
+
+  return (
+    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#fcfbfd' }}>
+      <StoreSidebar activePage="categories" />
+
+      <div style={{ marginLeft: 360, flex: 1, display: 'flex', flexDirection: 'column' }}>
+        <StoreHeader />
+
+        <main style={{ marginTop: 151, padding: '36px 60px 80px 60px', flex: 1 }}>
+          {/* Breadcrumb */}
+          <div style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 16, color: 'rgba(102, 91, 99, 0.7)', marginBottom: 28 }}>
+            <Link href="/" style={{ color: 'inherit', textDecoration: 'none' }}>Home</Link> /{' '}
+            <Link href={`/categories/${product.category}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+              {product.category === 'skincare' ? 'Skincare' : 'Make Up'}
+            </Link>{' '}
+            / {product.subCategory} / {product.name}
+          </div>
+
+          {/* Top 3-column Product Detail + Manage Purchases */}
+          <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr 310px', gap: 36, alignItems: 'start', marginBottom: 48 }}>
+            {/* Left: Main Image + Thumb */}
+            <div>
+              <div
+                style={{
+                  width: 340,
+                  height: 360,
+                  backgroundColor: '#fcfbfd',
+                  border: '1px solid #ece8e8',
+                  borderRadius: 10,
+                  position: 'relative',
+                  marginBottom: 14,
+                }}
+              >
+                <Image src={product.image} alt={product.name} fill style={{ objectFit: 'contain', padding: 16 }} />
+              </div>
+              <div
+                style={{
+                  width: 58,
+                  height: 64,
+                  border: '1.5px solid #6d3b47',
+                  borderRadius: 6,
+                  position: 'relative',
+                  overflow: 'hidden',
+                }}
+              >
+                <Image src={product.image} alt={product.name} fill style={{ objectFit: 'contain', padding: 4 }} />
+              </div>
+            </div>
+
+            {/* Middle: Info + Size + Description */}
+            <div>
+              <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 16, color: '#6d3b47', marginBottom: 6 }}>
+                {product.brand}
+              </div>
+              <h1 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 34, color: '#1f181d', margin: '0 0 12px 0' }}>
+                {product.name}
+              </h1>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                <span style={{ color: '#e4be44', fontSize: 18 }}>★★★★★</span>
+                <span style={{ fontWeight: 700, fontSize: 16 }}>{product.rating}</span>
+              </div>
+              <div style={{ fontSize: 13, color: '#665b63', marginBottom: 16 }}>
+                {product.recommendCount.toLocaleString('id-ID')} people recommend this · See review
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
+                <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 28, color: '#6d3b47' }}>
+                  {formatRupiah(activeSize.price)}
+                </span>
+                {activeSize.originalPrice && (
+                  <span style={{ fontSize: 16, color: '#9b969a', textDecoration: 'line-through' }}>
+                    {formatRupiah(activeSize.originalPrice)}
+                  </span>
+                )}
+                {product.discount && (
+                  <span style={{ backgroundColor: '#f3ebef', color: '#6d3b47', fontWeight: 700, fontSize: 13, padding: '3px 8px', borderRadius: 4 }}>
+                    {product.discount}
+                  </span>
+                )}
+              </div>
+
+              <div style={{ fontSize: 13, color: '#665b63', marginBottom: 20 }}>
+                <span style={{ color: '#6d3b47', fontWeight: 600 }}>Freebie Gift Bag</span> ****
+                <br />
+                {product.brand} Modal ******
+              </div>
+
+              {/* Size Selector */}
+              <div style={{ marginBottom: 20 }}>
+                <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 8 }}>Size</div>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  {(product.sizes || [{ label: product.volume, price: product.price }]).map((s, idx) => (
+                    <button
+                      key={s.label}
+                      onClick={() => setSelectedSize(idx)}
+                      style={{
+                        padding: '8px 18px',
+                        borderRadius: 6,
+                        border: selectedSize === idx ? '1.5px solid #6d3b47' : '1px solid #d9ccd3',
+                        backgroundColor: selectedSize === idx ? '#f3ebef' : '#fcfbfd',
+                        fontFamily: "'Montserrat', sans-serif",
+                        fontWeight: 600,
+                        fontSize: 14,
+                        color: '#1f181d',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ borderTop: '1px solid #ece8e8', paddingTop: 14 }}>
+                <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Shipping</div>
+                <div style={{ fontSize: 13, color: '#6d3b47' }}>
+                  {isLoggedIn ? 'Free standard shipping for orders over Rp250.000' : 'Log in for shipping details'}
+                </div>
+              </div>
+            </div>
+
+            {/* Right: Manage Purchases & Special Promos */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div
+                style={{
+                  backgroundColor: '#fcfbfd',
+                  border: '1px solid #e5dce2',
+                  borderRadius: 10,
+                  padding: 20,
+                }}
+              >
+                <div style={{ fontWeight: 700, fontSize: 18, color: '#1f181d', marginBottom: 4 }}>
+                  Manage Purchases
+                </div>
+                <div style={{ fontSize: 13, color: '#665b63', marginBottom: 16 }}>
+                  {product.name} · {activeSize.label}
+                </div>
+
+                <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 8 }}>Quantity</div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid #d9ccd3', borderRadius: 6, marginBottom: 16 }}>
+                  <button
+                    onClick={() => setQty(Math.max(1, qty - 1))}
+                    style={{ width: 34, height: 34, border: 'none', background: 'none', cursor: 'pointer', fontSize: 18 }}
+                  >
+                    −
+                  </button>
+                  <span style={{ width: 36, textAlign: 'center', fontWeight: 600, fontSize: 15 }}>{qty}</span>
+                  <button
+                    onClick={() => setQty(qty + 1)}
+                    style={{ width: 34, height: 34, border: 'none', background: 'none', cursor: 'pointer', fontSize: 18 }}
+                  >
+                    +
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#665b63', paddingBottom: 10, borderBottom: '1px solid #ece8e8', marginBottom: 12 }}>
+                  <span>Weight</span>
+                  <span>— g</span>
+                </div>
+
+                <div style={{ fontSize: 12, color: '#665b63', marginBottom: 4 }}>Subtotal</div>
+                <div style={{ fontWeight: 700, fontSize: 24, color: '#6d3b47', marginBottom: 16 }}>
+                  {formatRupiah(subtotal)}
+                </div>
+
+                <button
+                  onClick={handleAddToCart}
+                  style={{
+                    width: '100%',
+                    height: 44,
+                    backgroundColor: '#6d3b47',
+                    color: '#fcfbfd',
+                    border: 'none',
+                    borderRadius: 6,
+                    fontFamily: "'Montserrat', sans-serif",
+                    fontWeight: 600,
+                    fontSize: 15,
+                    cursor: 'pointer',
+                    marginBottom: 10,
+                  }}
+                >
+                  {addedFeedback ? 'Added to Bag ✓' : 'Add To Cart'}
+                </button>
+                <button
+                  onClick={handleCheckoutNow}
+                  style={{
+                    width: '100%',
+                    height: 44,
+                    backgroundColor: '#fcfbfd',
+                    color: '#6d3b47',
+                    border: '1.5px solid #6d3b47',
+                    borderRadius: 6,
+                    fontFamily: "'Montserrat', sans-serif",
+                    fontWeight: 600,
+                    fontSize: 15,
+                    cursor: 'pointer',
+                    marginBottom: 10,
+                  }}
+                >
+                  Checkout Now
+                </button>
+                {!isLoggedIn && (
+                  <div style={{ fontSize: 12, color: '#665b63' }}>
+                    <Link href="/login" style={{ color: '#6d3b47', textDecoration: 'none', fontWeight: 600 }}>Login</Link> for your rating.
+                  </div>
+                )}
+              </div>
+
+              <div style={{ backgroundColor: '#fcfbfd', border: '1px solid #e5dce2', borderRadius: 10, padding: 18 }}>
+                <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 10 }}>Special Promos</div>
+                <div style={{ backgroundColor: '#f4eff3', borderRadius: 6, padding: 12 }}>
+                  <div style={{ fontWeight: 700, fontSize: 12, color: '#6d3b47' }}>GWP IDLE 22–24 NOV 2026</div>
+                  <div style={{ fontSize: 12, color: '#665b63' }}>Voucher Discount</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Product Description, How to Use, Ingredients */}
+          <section style={{ maxWidth: 860, marginBottom: 48 }}>
+            <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 26, marginBottom: 12 }}>
+              Product Description
+            </h2>
+            <p style={{ fontSize: 15, lineHeight: 1.7, color: '#1f181d', marginBottom: 14 }}>
+              {product.description}
+            </p>
+            {product.benefits && (
+              <>
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>Cocok buat semua jenis kulit.</div>
+                <ul style={{ paddingLeft: 18, fontSize: 14, color: '#665b63', lineHeight: 1.7, marginBottom: 24 }}>
+                  {product.benefits.map((b, i) => (
+                    <li key={i}>{b}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            {product.howToUse && (
+              <>
+                <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 26, marginBottom: 12 }}>
+                  How to Use
+                </h2>
+                <ol style={{ paddingLeft: 18, fontSize: 14, color: '#665b63', lineHeight: 1.8, marginBottom: 24 }}>
+                  {product.howToUse.map((step, i) => (
+                    <li key={i}>{step}</li>
+                  ))}
+                </ol>
+              </>
+            )}
+
+            {product.ingredients && (
+              <>
+                <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 26, marginBottom: 10 }}>
+                  Ingredients
+                </h2>
+                <p style={{ fontSize: 14, color: '#1f181d', marginBottom: 4 }}>{product.ingredients}</p>
+                <p style={{ fontSize: 12, color: '#8c8484' }}>For detail ingredients, check out the product label!</p>
+              </>
+            )}
+          </section>
+
+          {/* People Also Buy */}
+          <section style={{ marginBottom: 48 }}>
+            <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 28, marginBottom: 20 }}>
+              People Also Buy
+            </h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 240px)', gap: 28 }}>
+              {peopleAlsoBuy.map(item => (
+                <Link
+                  key={item.id}
+                  href={`/products/${item.id}`}
+                  style={{
+                    border: '1px solid #ece8e8',
+                    borderRadius: 10,
+                    padding: 14,
+                    backgroundColor: '#fcfbfd',
+                    textDecoration: 'none',
+                    display: 'block',
+                  }}
+                >
+                  <div style={{ position: 'relative', height: 180, marginBottom: 12 }}>
+                    <Image src={item.image} alt={item.name} fill style={{ objectFit: 'contain' }} />
+                  </div>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: '#6d3b47', marginBottom: 4 }}>{item.brand}</div>
+                  <div style={{ fontSize: 14, color: '#1f181d', marginBottom: 10 }}>{item.name}</div>
+                  <div style={{ fontWeight: 700, fontSize: 16, color: '#6d3b47' }}>{item.priceFormatted}</div>
+                  <div style={{ fontSize: 12, color: '#665b63', marginTop: 4 }}>★ {item.rating}</div>
+                </Link>
+              ))}
+            </div>
+          </section>
+
+          {/* Review Summary */}
+          <section style={{ maxWidth: 860, backgroundColor: '#fcfbfd', border: '1px solid #e5dce2', borderRadius: 10, padding: 28, marginBottom: 28 }}>
+            <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 26, margin: '0 0 14px 0' }}>Review</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
+              <span style={{ fontSize: 42, fontWeight: 700 }}>{product.rating}</span>
+              <div>
+                <div style={{ color: '#e4be44', fontSize: 22 }}>★★★★★</div>
+                <div style={{ fontSize: 12, color: '#665b63' }}>2463 out of 2472 recommend this product</div>
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 16 }}>
+              {[
+                { label: 'Effectiveness', val: '5/5' },
+                { label: 'Packaging', val: '5/5' },
+                { label: 'Texture', val: '5/5' },
+                { label: 'Price', val: '5/5' },
+              ].map(m => (
+                <div key={m.label}>
+                  <div style={{ fontWeight: 700, fontSize: 18 }}>{m.val}</div>
+                  <div style={{ fontSize: 12, color: '#665b63' }}>{m.label}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div style={{ backgroundColor: '#f4eff3', padding: '10px 14px', borderRadius: 6, fontSize: 13 }}>99% recommending</div>
+              <div style={{ backgroundColor: '#f4eff3', padding: '10px 14px', borderRadius: 6, fontSize: 13 }}>75% will repurchase</div>
+            </div>
+          </section>
+
+          {/* Write a review */}
+          <form onSubmit={handleSendReview} style={{ maxWidth: 860, backgroundColor: '#fcfbfd', border: '1px solid #e5dce2', borderRadius: 10, padding: 28, marginBottom: 32 }}>
+            <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 26, margin: '0 0 6px 0' }}>Write a review</h2>
+            <div style={{ fontSize: 13, color: '#665b63', marginBottom: 14 }}>Satisfied with the product? Share your honest review.</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+              <span style={{ fontWeight: 600, fontSize: 14 }}>Your Review:</span>
+              {[1, 2, 3, 4, 5].map(star => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => setUserRating(star)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: 24,
+                    color: star <= userRating ? '#e4be44' : '#9d8994',
+                    padding: 0,
+                  }}
+                >
+                  ★
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={reviewText}
+              onChange={e => setReviewText(e.target.value)}
+              placeholder="Tell your experience about this product."
+              rows={4}
+              style={{
+                width: '100%',
+                border: '1px solid #d9ccd3',
+                borderRadius: 8,
+                padding: 14,
+                fontFamily: "'Montserrat', sans-serif",
+                fontSize: 14,
+                marginBottom: 14,
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 12, color: '#665b63' }}>
+                {isLoggedIn ? 'Posting as Alya Putri' : 'Login to send a review.'}
+              </span>
+              <button
+                type="submit"
+                style={{
+                  backgroundColor: '#6d3b47',
+                  color: '#fcfbfd',
+                  border: 'none',
+                  borderRadius: 6,
+                  padding: '10px 24px',
+                  fontWeight: 600,
+                  fontSize: 14,
+                  cursor: 'pointer',
+                }}
+              >
+                Send review
+              </button>
+            </div>
+          </form>
+
+          {/* User Reviews */}
+          <section style={{ maxWidth: 860 }}>
+            <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 26, marginBottom: 14 }}>User Reviews</h2>
+            <div style={{ display: 'flex', gap: 24, borderBottom: '1px solid #e5dce2', paddingBottom: 10, marginBottom: 18, fontSize: 14 }}>
+              {[
+                { key: 'semua', label: 'Semua (2.472)' },
+                { key: 'expert', label: 'Expert (0)' },
+                { key: 'shopper', label: 'Shopper (1.814)' },
+                { key: 'photos', label: 'With Photos (563)' },
+              ].map(t => (
+                <button
+                  key={t.key}
+                  onClick={() => setReviewTab(t.key as typeof reviewTab)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontWeight: reviewTab === t.key ? 700 : 400,
+                    color: reviewTab === t.key ? '#6d3b47' : '#665b63',
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {reviews.map((r, i) => (
+                <div key={i} style={{ border: '1px solid #e5dce2', borderRadius: 10, padding: 20, backgroundColor: '#fcfbfd' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <Image src={r.avatar} alt={r.name} width={40} height={40} style={{ borderRadius: '50%', objectFit: 'cover' }} />
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: 15 }}>{r.name}</div>
+                        <div style={{ fontSize: 12, color: '#665b63' }}>Shopper Review · Variation: {r.variant}</div>
+                      </div>
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: 15 }}>★ {r.rating}</div>
+                  </div>
+                  <p style={{ fontSize: 14, color: '#1f181d', lineHeight: 1.6, margin: 0 }}>{r.text}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        </main>
+
+        <StoreFooter />
+      </div>
+    </div>
+  );
+}
+
+export default function ProductDetailPage() {
+  return (
+    <Suspense fallback={<div style={{ padding: 40 }}>Loading product...</div>}>
+      <ProductDetailContent />
+    </Suspense>
+  );
+}
