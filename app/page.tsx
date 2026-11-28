@@ -142,8 +142,8 @@ export default function HomePage() {
   const products = [
     { id: 'the-ordinary-niacinamide', brand: 'The Ordinary', name: 'Ordinary Niacinami...', price: 'Rp 92.000', volume: '30 mL', image: '/images/product-img.png', isHighlighted: true },
     { id: 'the-ordinary-niacinamide', brand: 'The Ordinary', name: 'Ordinary Niacinami...', price: 'Rp 92.000', volume: '30 mL', image: '/images/product-img.png', isHighlighted: true },
-    { id: 'skintific-niacinamide-serum', brand: 'SKINTIFIC', name: '10% Niacinamide Serum', price: 'Rp117.000', volume: '20 mL', image: '/images/skintific-serum.png' },
-    { id: 'make-over-two-way-cake', brand: 'Make Over', name: 'Perfect Cover Two...', price: 'Rp 87.000', volume: '12 gr', image: '/images/makeover-powder.png' },
+    { id: 'skintific-niacinamide-serum', brand: 'SKINTIFIC', name: '10% Niacinamide Serum', price: 'Rp117.000', volume: '20 mL', image: '/images/skintific-serum-new.png' },
+    { id: 'make-over-two-way-cake', brand: 'Make Over', name: 'Perfect Cover Two...', price: 'Rp 87.000', volume: '12 gr', image: '/images/skintific-cleanser.png' },
   ];
 
   return (
@@ -186,10 +186,11 @@ export default function HomePage() {
             <div
               style={{
                 position: 'absolute',
-                right: 0,
-                top: -195,
-                width: 690,
-                height: 1035,
+                right: 24,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                width: 420,
+                height: 420,
                 pointerEvents: 'none',
               }}
             >
@@ -460,7 +461,7 @@ export default function HomePage() {
                 }}
               >
                 <div style={{ position: 'relative', width: 150, height: 149, borderRadius: '50%', overflow: 'hidden' }}>
-                  <Image src="/images/category-makeup.png" alt="Make Up" fill style={{ objectFit: 'cover' }} />
+                  <Image src="/images/category-skincare.png" alt="Make Up" fill style={{ objectFit: 'cover' }} />
                 </div>
                 <span
                   style={{
@@ -490,7 +491,7 @@ export default function HomePage() {
                 }}
               >
                 <div style={{ position: 'relative', width: 150, height: 149, borderRadius: '50%', overflow: 'hidden' }}>
-                  <Image src="/images/category-skincare.png" alt="Skin Care" fill style={{ objectFit: 'cover' }} />
+                  <Image src="/images/category-skincare-new.png" alt="Skin Care" fill style={{ objectFit: 'cover' }} />
                 </div>
                 <span
                   style={{

@@ -22,6 +22,11 @@ html, body {
   background-color: var(--color-bg);
   font-family: 'Montserrat', sans-serif;
   color: var(--color-text);
+  overflow-x: hidden;
+}
+
+html {
+  zoom: 0.65;
 }
 
 .font-playfair {

@@ -44,7 +44,7 @@ export const PRODUCTS: Product[] = [
     rating: 4.7,
     reviewCount: 2472,
     recommendCount: 2463,
-    image: '/images/skintific-serum.png',
+    image: '/images/skintific-serum-new.png',
     description:
       'Face serum dengan Royal DSM Niacinamide, Hyaluronic Acid, Ceramide, Centella, dan AHA yang bantu mencerahkan kulit, meratakan warna kulit, sekaligus menjaga skin barrier dan kelembapan.',
     benefits: [
@@ -95,7 +95,7 @@ export const PRODUCTS: Product[] = [
     rating: 4.9,
     reviewCount: 1520,
     recommendCount: 1480,
-    image: '/images/makeover-powder.png',
+    image: '/images/skintific-cleanser.png',
     description:
       'Ultra-fine compact powder with high coverage that blends smoothly to give a flawless matte finish all day.',
     howToUse: ['Apply evenly on face using the included sponge, dry or damp.'],
@@ -118,7 +118,7 @@ export const PRODUCTS: Product[] = [
     rating: 4.8,
     reviewCount: 640,
     recommendCount: 615,
-    image: '/images/navi-eyeshadow.png',
+    image: '/images/navi-eyeshadow-new.jpeg',
     description:
       'Multi-finish eyeshadow palette featuring velvety mattes and luminous shimmers in cool cosmic tones.',
     howToUse: ['Apply matte shades to crease and shimmer shades to lid with brush or finger.'],
@@ -140,7 +140,7 @@ export const PRODUCTS: Product[] = [
     rating: 4.8,
     reviewCount: 980,
     recommendCount: 940,
-    image: '/images/ceramide-lotion.png',
+    image: '/images/ceramide-lotion-new.jpeg',
     description: 'Gentle barrier-strengthening moisturizing lotion formulated with Ceramide Skin Complex.',
   },
   {
@@ -159,7 +159,7 @@ export const PRODUCTS: Product[] = [
     rating: 4.9,
     reviewCount: 1120,
     recommendCount: 1090,
-    image: '/images/skintific-serum.png',
+    image: '/images/skintific-brightening-cleanser-new.jpeg',
     description: 'Creamy facial cleanser infused with Niacinamide and Alpha Arbutin for brighter, clean skin.',
   },
   {
@@ -178,7 +178,7 @@ export const PRODUCTS: Product[] = [
     rating: 4.7,
     reviewCount: 1340,
     recommendCount: 1290,
-    image: '/images/skintific-serum.png',
+    image: '/images/skintific-moisture-gel-new.jpeg',
     description: 'Lightweight gel moisturizer with MSH Niacinamide, Alpha Arbutin, and Tranexamic Acid.',
   },
 ];
