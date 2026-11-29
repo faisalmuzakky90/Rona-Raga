@@ -27,7 +27,9 @@ function Sidebar() {
         minHeight: '100vh',
         backgroundColor: '#f4eff3',
         position: 'fixed',
-        left: 0, top: 0, bottom: 0,
+        left: 0,
+        top: 0,
+        bottom: 0,
         zIndex: 10,
         display: 'flex',
         flexDirection: 'column',
@@ -35,7 +37,15 @@ function Sidebar() {
       }}
     >
       <div style={{ paddingLeft: 76 }}>
-        <span style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 48, color: '#1f181d', letterSpacing: '-2.88px' }}>
+        <span
+          style={{
+            fontFamily: "'Playfair Display', serif",
+            fontWeight: 700,
+            fontSize: 48,
+            color: '#1f181d',
+            letterSpacing: '-2.88px',
+          }}
+        >
           Rona Raga
         </span>
       </div>
@@ -132,77 +142,83 @@ export default function QuizResultsPage() {
             Recommended for You
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24 }}>
-            {(results.recommendations || []).map((rec, i) => (
-              <div
-                key={i}
-                style={{
-                  backgroundColor: '#fcfbfd',
-                  borderRadius: 10,
-                  border: '1px solid #e5dce2',
-                  overflow: 'hidden',
-                  transition: 'transform 0.2s, box-shadow 0.2s',
-                }}
-              >
-                {/* Product image placeholder */}
-            <div style={{ height: 200, position: 'relative', backgroundColor: '#f4eff3' }}>
-              <Image
-                src={
-                  rec.name.toLowerCase().includes('skintific') || rec.brand.toLowerCase().includes('skintific')
-                    ? '/images/skintific-serum-new.png'
-                    : rec.name.toLowerCase().includes('ordinary') || rec.brand.toLowerCase().includes('ordinary')
-                      ? '/images/skintific-gel.png'
-                      : rec.name.toLowerCase().includes('illiyoon') || rec.brand.toLowerCase().includes('illiyoon')
-                        ? '/images/ceramide-lotion-new.jpeg'
-                        : '/images/product-img.png'
-                }
-                alt={rec.name}
-                fill
-                style={{ objectFit: 'contain', padding: 20 }}
-              />
-            </div>
-                <div style={{ padding: 20 }}>
-                  <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 14, color: '#665b63', marginBottom: 4 }}>
-                    {rec.brand}
+            {(results.recommendations || []).map((rec, i) => {
+              const slug = rec.name.trim().toLowerCase().replace(/\s+/g, '-');
+
+              return (
+                <div
+                  key={i}
+                  style={{
+                    backgroundColor: '#fcfbfd',
+                    borderRadius: 10,
+                    border: '1px solid #e5dce2',
+                    overflow: 'hidden',
+                    transition: 'transform 0.2s, box-shadow 0.2s',
+                  }}
+                >
+                  {/* Product image placeholder */}
+                  <div style={{ height: 200, position: 'relative', backgroundColor: '#f4eff3' }}>
+                    <Image
+                      src={
+                        rec.name.toLowerCase().includes('skintific') || rec.brand.toLowerCase().includes('skintific')
+                          ? '/images/skintific-serum-new.png'
+                          : rec.name.toLowerCase().includes('ordinary') || rec.brand.toLowerCase().includes('ordinary')
+                            ? '/images/skintific-gel.png'
+                            : rec.name.toLowerCase().includes('illiyoon') || rec.brand.toLowerCase().includes('illiyoon')
+                              ? '/images/ceramide-lotion-new.jpeg'
+                              : '/images/product-img.png'
+                      }
+                      alt={rec.name}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      style={{ objectFit: 'contain', padding: 20 }}
+                    />
                   </div>
-                  <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 18, color: '#1f181d', marginBottom: 8 }}>
-                    {rec.name}
-                  </div>
-                  <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 400, fontSize: 13, color: '#665b63', marginBottom: 12, lineHeight: 1.5 }}>
-                    {rec.reason}
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 16, color: '#6d3b47' }}>
-                      {rec.priceRange}
+
+                  <div style={{ padding: 20 }}>
+                    <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 14, color: '#665b63', marginBottom: 4 }}>
+                      {rec.brand}
                     </div>
-                    <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 500, fontSize: 12, color: '#665b63', backgroundColor: '#f4eff3', padding: '4px 10px', borderRadius: 20 }}>
-                      {rec.keyIngredient}
+                    <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 18, color: '#1f181d', marginBottom: 8 }}>
+                      {rec.name}
                     </div>
+                    <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 400, fontSize: 13, color: '#665b63', marginBottom: 12, lineHeight: 1.5 }}>
+                      {rec.reason}
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 16, color: '#6d3b47' }}>
+                        {rec.priceRange}
+                      </div>
+                      <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 500, fontSize: 12, color: '#665b63', backgroundColor: '#f4eff3', padding: '4px 10px', borderRadius: 20 }}>
+                        {rec.keyIngredient}
+                      </div>
+                    </div>
+                    <Link
+                      href={`/products/${slug}`}
+                      style={{
+                        marginTop: 16,
+                        width: '100%',
+                        height: 44,
+                        backgroundColor: '#6d3b47',
+                        border: 'none',
+                        borderRadius: 8,
+                        cursor: 'pointer',
+                        fontFamily: "'Montserrat', sans-serif",
+                        fontWeight: 600,
+                        fontSize: 14,
+                        color: '#fcfbfd',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        textDecoration: 'none',
+                      }}
+                    >
+                      Shop Now
+                    </Link>
                   </div>
-                  <Link
-  href={`/products/${rec.name.toLowerCase().replace(/\s+/g, '-')}`}
-  style={{
-    marginTop: 16,
-    width: '100%',
-    height: 44,
-    backgroundColor: '#6d3b47',
-    border: 'none',
-    borderRadius: 8,
-    cursor: 'pointer',
-    fontFamily: "'Montserrat', sans-serif",
-    fontWeight: 600,
-    fontSize: 14,
-    color: '#fcfbfd',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    textDecoration: 'none',
-  }}
->
-  Shop Now
-</Link>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
@@ -218,9 +234,7 @@ export default function QuizResultsPage() {
                   <div style={{ width: 28, height: 28, backgroundColor: '#6d3b47', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 12, color: '#fcfbfd' }}>{i + 1}</span>
                   </div>
-                  <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 400, fontSize: 16, color: '#665b63', lineHeight: 1.6 }}>
-                    {tip}
-                  </div>
+                  <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 400, fontSize: 16, color: '#665b63', lineHeight: 1.6 }}>{tip}</div>
                 </div>
               ))}
             </div>
