@@ -595,7 +595,6 @@ export default function HomePage() {
                   fontSize: 40,
                   color: '#fcfbfd',
                   fontWeight: 500,
-                  zIndex: 2,
                 }}
               >
                 &#8249;
@@ -617,7 +616,6 @@ export default function HomePage() {
                   fontSize: 40,
                   color: '#fcfbfd',
                   fontWeight: 500,
-                  zIndex: 2,
                 }}
               >
                 &#8250;

@@ -290,4 +290,4 @@ export default function SignUpPage() {
       </form>
     </div>
   );
-  }
+}
