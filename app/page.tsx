@@ -378,7 +378,7 @@ export default function HomePage() {
             }}
           >
             <div style={{ position: 'relative', width: 160, height: 118, flexShrink: 0 }}>
-              <Image src="/images/category-makeup.png" alt="Makeup" fill style={{ objectFit: 'contain' }} />
+              <Image src="/images/Tangan.png" alt="Makeup" fill style={{ objectFit: 'contain' }} />
             </div>
 
             <div style={{ flex: 1 }}>
