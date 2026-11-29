@@ -12,7 +12,7 @@ function ProductCard({
   brand,
   price,
   volume,
-  image = '/images/product-img.png',
+  image = '/images/Tangan.png',
   isHighlighted = false,
 }: {
   id: string;
