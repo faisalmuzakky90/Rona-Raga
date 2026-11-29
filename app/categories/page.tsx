@@ -108,7 +108,7 @@ export default function CategoriesPage() {
               }}
             >
               <div style={{ position: 'relative', width: 140, height: 140, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
-                <Image src="/images/category-makeup.png" alt="Make Up" fill style={{ objectFit: 'cover' }} />
+                <Image src="/images/category-skincare.png" alt="Make Up" fill style={{ objectFit: 'cover' }} />
               </div>
               <span
                 style={{
@@ -139,7 +139,7 @@ export default function CategoriesPage() {
               }}
             >
               <div style={{ position: 'relative', width: 140, height: 140, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
-                <Image src="/images/category-skincare.png" alt="Skin Care" fill style={{ objectFit: 'cover' }} />
+                <Image src="/images/category-skincare-new.png" alt="Skin Care" fill style={{ objectFit: 'cover' }} />
               </div>
               <span
                 style={{

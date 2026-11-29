@@ -145,13 +145,21 @@ export default function QuizResultsPage() {
               >
                 {/* Product image placeholder */}
                 <div style={{ height: 200, position: 'relative', backgroundColor: '#f4eff3' }}>
-                  <Image
-                    src={rec.brand.toLowerCase().includes('skintific') ? '/images/skintific-serum.png' : '/images/product-img.png'}
-                    alt={rec.name}
-                    fill
-                    style={{ objectFit: 'contain', padding: 20 }}
-                  />
-                </div>
+              <Image
+                src={
+                  rec.name.toLowerCase().includes('skintific') || rec.brand.toLowerCase().includes('skintific')
+                    ? '/images/skintific-serum-new.png'
+                    : rec.name.toLowerCase().includes('ordinary') || rec.brand.toLowerCase().includes('ordinary')
+                      ? '/images/skintific-gel.png'
+                      : rec.name.toLowerCase().includes('illiyoon') || rec.brand.toLowerCase().includes('illiyoon')
+                        ? '/images/ceramide-lotion-new.jpeg'
+                        : '/images/product-img.png'
+                }
+                alt={rec.name}
+                fill
+                style={{ objectFit: 'contain', padding: 20 }}
+              />
+            </div>
                 <div style={{ padding: 20 }}>
                   <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 14, color: '#665b63', marginBottom: 4 }}>
                     {rec.brand}
