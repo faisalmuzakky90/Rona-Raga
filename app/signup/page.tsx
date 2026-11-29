@@ -24,7 +24,10 @@ export default function SignUpPage() {
   return (
     <div
       style={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
+        width: '100%',
+        boxSizing: 'border-box',
+        padding: '40px 0',
         backgroundColor: '#6d3b47',
         position: 'relative',
         overflow: 'hidden',
@@ -37,7 +40,7 @@ export default function SignUpPage() {
         style={{
           position: 'absolute',
           right: 0,
-          top: -80,
+          top: 0,
           bottom: 0,
           width: '62%',
           pointerEvents: 'none',
@@ -47,7 +50,10 @@ export default function SignUpPage() {
           src="/images/login-banner.png"
           alt="Rona Raga Models"
           fill
-          style={{ objectFit: 'cover', objectPosition: 'center top' }}
+          style={{
+            objectFit: 'contain',
+            objectPosition: 'center bottom',
+          }}
           priority
         />
       </div>
@@ -102,7 +108,7 @@ export default function SignUpPage() {
               width: '100%',
               height: 70,
               backgroundColor: '#fcfbfd',
-              border: '3px solid #f4eff3',
+              border: 'none',
               borderRadius: 10,
               padding: '0 20px',
               fontFamily: "'Montserrat', sans-serif",
@@ -124,7 +130,7 @@ export default function SignUpPage() {
               width: '100%',
               height: 70,
               backgroundColor: '#fcfbfd',
-              border: '3px solid #f4eff3',
+              border: 'none',
               borderRadius: 10,
               padding: '0 76px 0 20px',
               fontFamily: "'Montserrat', sans-serif",
@@ -167,7 +173,7 @@ export default function SignUpPage() {
               width: '100%',
               height: 70,
               backgroundColor: '#fcfbfd',
-              border: '3px solid #f4eff3',
+              border: 'none',
               borderRadius: 10,
               padding: '0 20px',
               fontFamily: "'Montserrat', sans-serif",
@@ -189,7 +195,7 @@ export default function SignUpPage() {
               width: '100%',
               height: 70,
               backgroundColor: '#fcfbfd',
-              border: '3px solid #f4eff3',
+              border: 'none',
               borderRadius: 10,
               padding: '0 20px',
               fontFamily: "'Montserrat', sans-serif",

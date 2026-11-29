@@ -224,7 +224,7 @@ export default function HomePage() {
             </div>
 
             <Link
-              href={slide.ctaHref}
+              href="/products/the-ordinary-niacinamide"
               style={{
                 position: 'absolute',
                 left: 180,
@@ -236,7 +236,7 @@ export default function HomePage() {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                cursor: 'pointer',
+                zIndex: 10,
                 textDecoration: 'none',
               }}
             >
@@ -298,7 +298,7 @@ export default function HomePage() {
                 borderRadius: '50%',
                 border: 'none',
                 backgroundColor: 'rgba(252,251,253,0.85)',
-                cursor: 'pointer',
+                zIndex: 10,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -322,7 +322,7 @@ export default function HomePage() {
                 borderRadius: '50%',
                 border: 'none',
                 backgroundColor: 'rgba(252,251,253,0.85)',
-                cursor: 'pointer',
+                zIndex: 10,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -356,7 +356,7 @@ export default function HomePage() {
                     height: 8,
                     borderRadius: 70,
                     backgroundColor: i === currentSlide ? '#d9d9d9' : 'rgba(217,217,217,0.45)',
-                    cursor: 'pointer',
+                    zIndex: 10,
                     transition: 'all 0.3s',
                   }}
                 />
@@ -591,7 +591,7 @@ export default function HomePage() {
                   left: 10,
                   background: 'none',
                   border: 'none',
-                  cursor: 'pointer',
+                  zIndex: 10,
                   fontSize: 40,
                   color: '#fcfbfd',
                   fontWeight: 500,
@@ -613,7 +613,7 @@ export default function HomePage() {
                   right: 10,
                   background: 'none',
                   border: 'none',
-                  cursor: 'pointer',
+                  zIndex: 10,
                   fontSize: 40,
                   color: '#fcfbfd',
                   fontWeight: 500,

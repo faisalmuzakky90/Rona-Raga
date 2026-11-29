@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
+import Head from 'next/head';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/context/StoreContext';
@@ -28,45 +29,32 @@ export default function LoginPage() {
     <div
       style={{
         minHeight: '100vh',
+        width: '100%',
         backgroundColor: '#6d3b47',
         position: 'relative',
         overflow: 'hidden',
         display: 'flex',
         alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '88px',
+        boxSizing: 'border-box',
       }}
     >
-      {/* Right Hero Image */}
-      <div
-        style={{
-          position: 'absolute',
-          right: 0,
-          top: -80,
-          bottom: 0,
-          width: '62%',
-          pointerEvents: 'none',
-        }}
-      >
-        <Image
-          src="/images/login-banner.png"
-          alt="Rona Raga Models"
-          fill
-          style={{ objectFit: 'cover', objectPosition: 'center top' }}
-          priority
-        />
-      </div>
-
       {/* Left Glass Card */}
       <form
         onSubmit={handleSubmit}
         style={{
+          order: 1,
           position: 'relative',
           zIndex: 10,
-          marginLeft: 88,
           width: 692,
+          maxWidth: '100%',
+          flexShrink: 0,
           backgroundColor: 'rgba(229, 220, 226, 0.85)',
           backdropFilter: 'blur(8px)',
           borderRadius: 10,
           padding: '64px 58px 56px 58px',
+          boxSizing: 'border-box',
         }}
       >
         <h1
@@ -112,6 +100,7 @@ export default function LoginPage() {
               fontSize: 22,
               color: '#1f181d',
               outline: 'none',
+              boxSizing: 'border-box',
             }}
           />
         </div>
@@ -134,6 +123,7 @@ export default function LoginPage() {
               fontSize: 22,
               color: '#1f181d',
               outline: 'none',
+              boxSizing: 'border-box',
             }}
           />
           <button
@@ -155,7 +145,13 @@ export default function LoginPage() {
               justifyContent: 'center',
             }}
           >
-            <Image src="/images/icon-eye.svg" alt="Show password" width={40} height={40} />
+            <Image
+              src="/images/icon-eye.svg"
+              alt="Show password"
+              width={40}
+              height={40}
+              style={{ width: 'auto', height: 'auto' }}
+            />
           </button>
         </div>
 
@@ -212,7 +208,13 @@ export default function LoginPage() {
           }}
         >
           <div style={{ position: 'absolute', left: 31, width: 60, height: 60 }}>
-            <Image src="/images/google-logo.png" alt="Google" fill style={{ objectFit: 'contain' }} />
+            <Image
+              src="/images/google-logo.png"
+              alt="Google"
+              fill
+              sizes="60px"
+              style={{ objectFit: 'contain' }}
+            />
           </div>
           <span
             style={{
@@ -242,6 +244,42 @@ export default function LoginPage() {
           </Link>
         </div>
       </form>
+
+      {/* Right Hero Image */}
+      <div
+        style={{
+          order: 2,
+          flex: 1,
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          paddingRight: 0,
+          pointerEvents: 'none',
+        }}
+      >
+        <div
+          style={{
+            position: 'relative',
+            width: 1000,
+            maxWidth: '200vw',
+            aspectRatio: '736 / 920',
+            overflow: 'hidden',
+          }}
+        >
+          <Image
+            src="/images/login-banner.png"
+            alt="Rona Raga Models"
+            fill
+            sizes="(max-width: 1200px) 180vw, 1000px"
+            style={{
+              objectFit: 'contain',
+              objectPosition: 'center',
+            }}
+            priority
+          />
+        </div>
+      </div>
     </div>
   );
 }

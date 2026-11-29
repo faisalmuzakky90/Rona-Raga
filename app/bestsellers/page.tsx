@@ -308,7 +308,7 @@ export default function BestSellersPage() {
                     }}
                   >
                     <div style={{ position: 'relative', width: '100%', height: 220, marginBottom: 12 }}>
-                      <Image src="/images/makeover-powder.png" alt="Make Over" fill style={{ objectFit: 'contain' }} />
+                      <Image src="/images/skintific-cleanser.png" alt="Make Over" fill style={{ objectFit: 'contain' }} />
                     </div>
                     <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 22, color: '#1f181d' }}>
                       Make Over

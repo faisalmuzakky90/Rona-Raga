@@ -139,7 +139,7 @@ export default function CartPage() {
                             flexShrink: 0,
                           }}
                         >
-                          <Image src={item.image} alt={item.name} fill style={{ objectFit: 'contain' }} />
+                          <Image src={item.image} alt={item.name} fill sizes="78px" style={{ objectFit: 'contain' }} />
                         </div>
                         <div style={{ flex: 1 }}>
                           <div style={{ fontWeight: 600, fontSize: 16, color: '#1f181d', marginBottom: 4 }}>

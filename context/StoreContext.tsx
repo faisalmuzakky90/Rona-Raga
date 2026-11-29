@@ -71,7 +71,7 @@ const DEFAULT_CART: CartItem[] = [
     discount: '-25%',
     qty: 1,
     selected: false,
-    image: '/images/navi-eyeshadow.png',
+    image: '/images/navi-eyeshadow-new.jpeg',
   },
   {
     id: 'timephoria-navi-2',
@@ -83,7 +83,7 @@ const DEFAULT_CART: CartItem[] = [
     discount: '-25%',
     qty: 1,
     selected: false,
-    image: '/images/navi-eyeshadow.png',
+    image: '/images/navi-eyeshadow-new.jpeg',
   },
 ];
 

@@ -22,7 +22,9 @@ html, body {
   background-color: var(--color-bg);
   font-family: 'Montserrat', sans-serif;
   color: var(--color-text);
-  overflow-x: hidden;
+  overflow: auto; /* allow scrolling globally */
+  overscroll-behavior: auto;
+  touch-action: auto;
 }
 
 html {
@@ -39,4 +41,23 @@ html {
 
 .font-montserrat {
   font-family: 'Montserrat', sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100%;
+  background-color: #6d3b47 !important;
+}
+
+html {
+  height: 100%;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
 }
