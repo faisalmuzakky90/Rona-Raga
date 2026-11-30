@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
-import { useStore } from '@/context/StoreContext';
+import { useStore, CartItem } from '@/context/StoreContext';
 import { formatRupiah } from '@/lib/products';
 
 type CheckoutStep = 'delivery' | 'payment' | 'awaiting' | 'success';
@@ -19,24 +19,124 @@ const PAYMENT_METHODS = [
   { id: 'spay', name: 'ShopeePay', desc: 'Instant e-wallet payment · No payment fee', logo: '/images/pay-spay.png', group: 'E-Wallet' },
 ];
 
+/* ============================================================
+   Pengaturan & fungsi bantu
+   ============================================================ */
+const SHIPPING_FEE = 18000; // ongkir tetap (demo)
+const TZ = 'Asia/Jakarta';
+
+const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86400000);
+
+const formatDate = (d: Date) =>
+  d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ });
+
+const formatTime = (d: Date) =>
+  d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TZ });
+
+// "25–27 November 2026" (kalau beda bulan: "29 November 2026 – 1 December 2026")
+const formatDateRange = (a: Date, b: Date) => {
+  const monthYear = (d: Date) =>
+    d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: TZ });
+  if (monthYear(a) === monthYear(b)) {
+    const da = a.toLocaleDateString('en-GB', { day: 'numeric', timeZone: TZ });
+    const db = b.toLocaleDateString('en-GB', { day: 'numeric', timeZone: TZ });
+    return `${da}–${db} ${monthYear(b)}`;
+  }
+  return `${formatDate(a)} – ${formatDate(b)}`;
+};
+
+// "RR-261130-482"
+const makeOrderNumber = (d: Date) => {
+  const [dd, mm, yy] = d
+    .toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: TZ })
+    .split('/');
+  const rand = String(Math.floor(Math.random() * 900) + 100);
+  return `RR-${yy}${mm}${dd}-${rand}`;
+};
+
+/* Salinan pesanan: dibuat saat klik "Place demo order",
+   supaya halaman konfirmasi tidak kehilangan data setelah keranjang dikosongkan */
+interface PlacedOrder {
+  orderNumber: string;
+  placedDate: string;
+  arrival: string;
+  deadline: string;
+  items: CartItem[];
+  subtotal: number;
+  totalQty: number;
+  shipping: number;
+  total: number;
+}
+
 export default function CheckoutPage() {
-  const { cart, user, clearSelectedItems } = useStore();
+  const { cart, user, clearSelectedItems, removeItem } = useStore();
   const [step, setStep] = useState<CheckoutStep>('delivery');
   const [selectedPaymentId, setSelectedPaymentId] = useState('bca');
+  const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
   const selectedPayment = PAYMENT_METHODS.find(p => p.id === selectedPaymentId) || PAYMENT_METHODS[0];
 
+  /* ===== Data keranjang (live) ===== */
   const selectedItems = cart.filter(c => c.selected);
   const orderItems = selectedItems.length > 0 ? selectedItems : cart;
 
-  const subtotal = orderItems.reduce((sum, i) => sum + i.price * i.qty, 0) || 298500;
-  const totalQty = orderItems.reduce((sum, i) => sum + i.qty, 0) || 2;
-  const shipping = 18000;
-  const total = subtotal + shipping;
+  const liveSubtotal = orderItems.reduce((sum, i) => sum + i.price * i.qty, 0);
+  const liveQty = orderItems.reduce((sum, i) => sum + i.qty, 0);
+  const liveShipping = orderItems.length > 0 ? SHIPPING_FEE : 0;
+  const liveTotal = liveSubtotal + liveShipping;
+
+  /* ===== Data yang ditampilkan =====
+     Setelah pesanan dibuat (awaiting & success), pakai salinan pesanan,
+     bukan keranjang, karena keranjang sudah dikosongkan */
+  const lockedOrder = step === 'awaiting' || step === 'success' ? placedOrder : null;
+  const locked = lockedOrder !== null;
+  const displayItems = lockedOrder ? lockedOrder.items : orderItems;
+  const subtotal = lockedOrder ? lockedOrder.subtotal : liveSubtotal;
+  const totalQty = lockedOrder ? lockedOrder.totalQty : liveQty;
+  const shipping = lockedOrder ? lockedOrder.shipping : liveShipping;
+  const total = lockedOrder ? lockedOrder.total : liveTotal;
+
+  const isEmpty = !locked && orderItems.length === 0;
+
+  // Perkiraan tiba (sebelum pesanan dibuat dihitung dari hari ini).
+  // Tanggal diambil di useEffect, bukan saat render, supaya tidak memicu
+  // error "unstable value new Date()" di Next.js.
+  const [today, setToday] = useState<Date | null>(null);
+  useEffect(() => {
+    setToday(new Date());
+  }, []);
+  const estArrival = lockedOrder
+    ? lockedOrder.arrival
+    : today
+      ? formatDateRange(addDays(today, 3), addDays(today, 5))
+      : '';
+
+  const handlePlaceOrder = () => {
+    const placedAt = new Date();
+    setPlacedOrder({
+      orderNumber: makeOrderNumber(placedAt),
+      placedDate: formatDate(placedAt),
+      arrival: formatDateRange(addDays(placedAt, 3), addDays(placedAt, 5)),
+      deadline: `${formatDate(addDays(placedAt, 1))}, ${formatTime(placedAt)} WIB`,
+      items: orderItems,
+      subtotal: liveSubtotal,
+      totalQty: liveQty,
+      shipping: liveShipping,
+      total: liveTotal,
+    });
+    setStep('awaiting');
+  };
 
   const handleSimulateSuccess = () => {
-    clearSelectedItems();
+    // Hapus item yang dibeli dari keranjang
+    if (selectedItems.length > 0) {
+      clearSelectedItems();
+    } else {
+      orderItems.forEach(i => removeItem(i.id));
+    }
     setStep('success');
   };
+
+  const itemKey = (item: CartItem, idx: number) => `${item.id}-${item.shade ?? ''}-${idx}`;
 
   const renderStepper = (activeIdx: 1 | 2 | 3) => (
     <div
@@ -95,7 +195,34 @@ export default function CheckoutPage() {
             {step === 'success' && 'Checkout / Payment confirmation'}
           </div>
 
-          {step === 'delivery' && (
+          {/* Keranjang kosong */}
+          {isEmpty && (
+            <div style={{ textAlign: 'center', padding: '80px 0' }}>
+              <h1 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 40, margin: '0 0 12px 0' }}>
+                Your shopping bag is empty
+              </h1>
+              <p style={{ fontSize: 16, color: '#665b63', margin: '0 0 24px 0' }}>
+                Add a few favorites to your bag before checking out.
+              </p>
+              <Link
+                href="/"
+                style={{
+                  display: 'inline-block',
+                  backgroundColor: '#6d3b47',
+                  color: '#fcfbfd',
+                  borderRadius: 8,
+                  padding: '15px 32px',
+                  fontWeight: 600,
+                  fontSize: 16,
+                  textDecoration: 'none',
+                }}
+              >
+                Continue shopping
+              </Link>
+            </div>
+          )}
+
+          {!isEmpty && step === 'delivery' && (
             <>
               <h1 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 40, margin: '0 0 8px 0' }}>
                 A little closer to your favorites
@@ -122,8 +249,8 @@ export default function CheckoutPage() {
                       Your order · {totalQty} items
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                      {orderItems.map(item => (
-                        <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                      {displayItems.map((item, idx) => (
+                        <div key={itemKey(item, idx)} style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                           <div style={{ width: 64, height: 64, position: 'relative', borderRadius: 6, border: '1px solid #ece8e8', flexShrink: 0 }}>
                             <Image src={item.image} alt={item.name} fill style={{ objectFit: 'contain' }} />
                           </div>
@@ -148,7 +275,7 @@ export default function CheckoutPage() {
                       <span style={{ fontWeight: 600, fontSize: 15 }}>Standard delivery</span>
                       <span style={{ fontWeight: 700, fontSize: 16, color: '#6d3b47' }}>{formatRupiah(shipping)}</span>
                     </div>
-                    <div style={{ fontSize: 13, color: '#665b63' }}>Estimated arrival: 25–27 November 2026</div>
+                    <div style={{ fontSize: 13, color: '#665b63' }}>Estimated arrival: {estArrival}</div>
                     <div style={{ fontSize: 12, color: '#8c8484', marginTop: 4 }}>Tracked delivery to your selected address.</div>
                   </div>
                 </div>
@@ -218,7 +345,7 @@ export default function CheckoutPage() {
             </>
           )}
 
-          {step === 'payment' && (
+          {!isEmpty && step === 'payment' && (
             <>
               <h1 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 40, margin: '0 0 8px 0' }}>
                 Choose how you pay
@@ -299,10 +426,12 @@ export default function CheckoutPage() {
                   <div style={{ border: '1px solid #e5dce2', borderRadius: 10, padding: 24, backgroundColor: '#fcfbfd' }}>
                     <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 6 }}>Delivering to {user.name}</div>
                     <div style={{ fontSize: 13, color: '#665b63', marginBottom: 10 }}>
-                      South Jakarta · Standard delivery · 25–27 November
+                      South Jakarta · Standard delivery · {estArrival}
                     </div>
                     <div style={{ fontSize: 14, fontWeight: 600 }}>
-                      {totalQty} × {orderItems[0]?.name || 'Navi Eyeshadow Palette'}
+                      {displayItems.length <= 1
+                        ? `${totalQty} × ${displayItems[0]?.name ?? ''}`
+                        : `${displayItems[0].name} and ${displayItems.length - 1} more · ${totalQty} items`}
                     </div>
                   </div>
                 </div>
@@ -329,7 +458,7 @@ export default function CheckoutPage() {
                     </div>
                     <div style={{ fontSize: 12, color: '#665b63', marginBottom: 18 }}>All amounts are in Indonesian Rupiah.</div>
                     <button
-                      onClick={() => setStep('awaiting')}
+                      onClick={handlePlaceOrder}
                       style={{
                         width: '100%',
                         height: 48,
@@ -370,7 +499,7 @@ export default function CheckoutPage() {
             </>
           )}
 
-          {step === 'awaiting' && (
+          {!isEmpty && step === 'awaiting' && (
             <>
               <h1 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 40, margin: '0 0 8px 0' }}>
                 One last step
@@ -392,7 +521,7 @@ export default function CheckoutPage() {
               >
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#6d3b47', marginBottom: 4 }}>AWAITING PAYMENT</div>
-                  <div style={{ fontWeight: 700, fontSize: 18 }}>Order RR-261122-018</div>
+                  <div style={{ fontWeight: 700, fontSize: 18 }}>Order {placedOrder?.orderNumber}</div>
                 </div>
                 <div style={{ textAlign: 'right', fontSize: 13, color: '#665b63' }}>
                   Demo transaction
@@ -415,7 +544,7 @@ export default function CheckoutPage() {
                     <div style={{ fontSize: 13, color: '#665b63', marginBottom: 12 }}>
                       For demonstration only. Do not send money to this number.
                     </div>
-                    <div style={{ fontSize: 13, color: '#1f181d' }}>Example deadline: 23 November 2026, 10:00 WIB</div>
+                    <div style={{ fontSize: 13, color: '#1f181d' }}>Example deadline: {placedOrder?.deadline}</div>
                   </div>
 
                   <div style={{ border: '1px solid #e5dce2', borderRadius: 10, padding: 24, backgroundColor: '#f4eff3' }}>
@@ -505,7 +634,7 @@ export default function CheckoutPage() {
             </>
           )}
 
-          {step === 'success' && (
+          {!isEmpty && step === 'success' && (
             <>
               <div
                 style={{
@@ -531,18 +660,18 @@ export default function CheckoutPage() {
                 A little beauty, coming your way
               </h2>
               <p style={{ fontSize: 15, color: '#665b63', margin: '0 0 24px 0' }}>
-                Order placed: 22 November 2026 · Paid with {selectedPayment.name}
+                Order placed: {placedOrder?.placedDate} · Paid with {selectedPayment.name}
               </p>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 380px', gap: 28, alignItems: 'start' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                   <div style={{ border: '1px solid #e5dce2', borderRadius: 10, padding: 24, backgroundColor: '#fcfbfd' }}>
                     <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 16 }}>
-                      Order RR-261122-018 · {totalQty} items
+                      Order {placedOrder?.orderNumber} · {totalQty} items
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                      {orderItems.map(item => (
-                        <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                      {displayItems.map((item, idx) => (
+                        <div key={itemKey(item, idx)} style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                           <div style={{ width: 64, height: 64, position: 'relative', borderRadius: 6, border: '1px solid #ece8e8', flexShrink: 0 }}>
                             <Image src={item.image} alt={item.name} fill style={{ objectFit: 'contain' }} />
                           </div>
@@ -565,7 +694,7 @@ export default function CheckoutPage() {
                       Jl. Melati No. 12, Kebayoran Baru, South Jakarta
                     </div>
                     <div style={{ fontSize: 14, color: '#665b63' }}>
-                      Standard delivery · Estimated arrival: 25–27 November 2026
+                      Standard delivery · Estimated arrival: {estArrival}
                     </div>
                   </div>
                 </div>

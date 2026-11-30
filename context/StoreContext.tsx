@@ -33,6 +33,21 @@ export interface BeautyProfileData {
   updatedAt: string;
 }
 
+/* Pesanan yang sudah dibuat (dipakai halaman konfirmasi) */
+export interface Order {
+  orderNumber: string;
+  placedAt: string;
+  paymentMethod: string;
+  items: CartItem[];
+  subtotal: number;
+  shipping: number;
+  paymentFee: number;
+  total: number;
+}
+
+/* Ongkir tetap (demo). Ubah di sini kalau mau ganti. */
+export const SHIPPING_FEE = 18000;
+
 interface StoreContextType {
   isLoggedIn: boolean;
   user: UserProfile;
@@ -40,11 +55,21 @@ interface StoreContextType {
   logout: () => void;
   cart: CartItem[];
   addToCart: (item: Omit<CartItem, 'selected'>) => void;
-  updateQty: (id: string, delta: number) => void;
-  removeItem: (id: string) => void;
-  toggleSelect: (id: string) => void;
+  // shade opsional: kalau diisi, yang diubah hanya item dengan id + shade tsb
+  updateQty: (id: string, delta: number, shade?: string) => void;
+  removeItem: (id: string, shade?: string) => void;
+  toggleSelect: (id: string, shade?: string) => void;
   toggleSelectAll: (checked: boolean) => void;
   clearSelectedItems: () => void;
+  // Total otomatis dihitung dari item yang dicentang
+  selectedItems: CartItem[];
+  subtotal: number;
+  shipping: number;
+  paymentFee: number;
+  total: number;
+  // Buat pesanan dari item yang dicentang, simpan ke lastOrder, lalu kosongkan item tsb dari keranjang
+  placeOrder: (paymentMethod?: string) => Order | null;
+  lastOrder: Order | null;
   beautyProfile: BeautyProfileData;
   updateBeautyProfile: (data: Partial<BeautyProfileData>) => void;
   searchQuery: string;
@@ -96,6 +121,10 @@ const DEFAULT_BEAUTY_PROFILE: BeautyProfileData = {
   updatedAt: '22 November 2026',
 };
 
+/* Cocokkan item: kalau shade diberikan, cocokkan id + shade; kalau tidak, cukup id */
+const isSameItem = (c: CartItem, id: string, shade?: string) =>
+  c.id === id && (shade === undefined || c.shade === shade);
+
 const StoreContext = createContext<StoreContextType | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -103,6 +132,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile>(DEFAULT_USER);
   const [cart, setCart] = useState<CartItem[]>(DEFAULT_CART);
   const [beautyProfile, setBeautyProfile] = useState<BeautyProfileData>(DEFAULT_BEAUTY_PROFILE);
+  const [lastOrder, setLastOrder] = useState<Order | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [hydrated, setHydrated] = useState(false);
 
@@ -112,10 +142,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const savedUser = localStorage.getItem('rr_user');
       const savedCart = localStorage.getItem('rr_cart');
       const savedBeauty = localStorage.getItem('rr_beauty_profile');
+      const savedOrder = localStorage.getItem('rr_last_order');
       if (savedAuth === 'true') setIsLoggedIn(true);
       if (savedUser) setUser(JSON.parse(savedUser));
       if (savedCart) setCart(JSON.parse(savedCart));
       if (savedBeauty) setBeautyProfile(JSON.parse(savedBeauty));
+      if (savedOrder) setLastOrder(JSON.parse(savedOrder));
     } catch {}
     setHydrated(true);
   }, []);
@@ -127,8 +159,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem('rr_user', JSON.stringify(user));
       localStorage.setItem('rr_cart', JSON.stringify(cart));
       localStorage.setItem('rr_beauty_profile', JSON.stringify(beautyProfile));
+      if (lastOrder) {
+        localStorage.setItem('rr_last_order', JSON.stringify(lastOrder));
+      } else {
+        localStorage.removeItem('rr_last_order');
+      }
     } catch {}
-  }, [isLoggedIn, user, cart, beautyProfile, hydrated]);
+  }, [isLoggedIn, user, cart, beautyProfile, lastOrder, hydrated]);
 
   const login = (email?: string, name?: string) => {
     setIsLoggedIn(true);
@@ -157,18 +194,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const updateQty = (id: string, delta: number) => {
+  const updateQty = (id: string, delta: number, shade?: string) => {
     setCart(prev =>
-      prev.map(c => (c.id === id ? { ...c, qty: Math.max(1, c.qty + delta) } : c))
+      prev.map(c => (isSameItem(c, id, shade) ? { ...c, qty: Math.max(1, c.qty + delta) } : c))
     );
   };
 
-  const removeItem = (id: string) => {
-    setCart(prev => prev.filter(c => c.id !== id));
+  const removeItem = (id: string, shade?: string) => {
+    setCart(prev => prev.filter(c => !isSameItem(c, id, shade)));
   };
 
-  const toggleSelect = (id: string) => {
-    setCart(prev => prev.map(c => (c.id === id ? { ...c, selected: !c.selected } : c)));
+  const toggleSelect = (id: string, shade?: string) => {
+    setCart(prev => prev.map(c => (isSameItem(c, id, shade) ? { ...c, selected: !c.selected } : c)));
   };
 
   const toggleSelectAll = (checked: boolean) => {
@@ -177,6 +214,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const clearSelectedItems = () => {
     setCart(prev => prev.filter(c => !c.selected));
+  };
+
+  /* ===== Total otomatis dari item yang dicentang ===== */
+  const selectedItems = cart.filter(c => c.selected);
+  const subtotal = selectedItems.reduce((sum, c) => sum + c.price * c.qty, 0);
+  const shipping = selectedItems.length > 0 ? SHIPPING_FEE : 0;
+  const paymentFee = 0;
+  const total = subtotal + shipping + paymentFee;
+
+  /* Buat pesanan dari item yang dicentang */
+  const placeOrder = (paymentMethod: string = 'GoPay'): Order | null => {
+    if (selectedItems.length === 0) return null;
+
+    const now = new Date();
+    const yy = String(now.getFullYear()).slice(-2);
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const rand = String(Math.floor(Math.random() * 900) + 100);
+
+    const order: Order = {
+      orderNumber: `RR-${yy}${mm}${dd}-${rand}`,
+      placedAt: now.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }),
+      paymentMethod,
+      items: selectedItems,
+      subtotal,
+      shipping,
+      paymentFee,
+      total,
+    };
+
+    setLastOrder(order);
+    setCart(prev => prev.filter(c => !c.selected));
+    return order;
   };
 
   const updateBeautyProfile = (data: Partial<BeautyProfileData>) => {
@@ -205,6 +279,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         toggleSelect,
         toggleSelectAll,
         clearSelectedItems,
+        selectedItems,
+        subtotal,
+        shipping,
+        paymentFee,
+        total,
+        placeOrder,
+        lastOrder,
         beautyProfile,
         updateBeautyProfile,
         searchQuery,

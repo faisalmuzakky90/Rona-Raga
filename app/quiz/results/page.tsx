@@ -54,6 +54,33 @@ function getProductImage(rec: Recommendation) {
   return '/images/product-img.png';
 }
 
+// Ubah di sini kalau rute halaman produk kamu beda
+const PRODUCT_BASE_PATH = '/products';
+
+// Daftar produk di katalog: semua kata kunci harus ada di brand + nama rekomendasi
+// Urutkan dari yang paling spesifik ke yang paling umum
+const PRODUCT_SLUGS: { keywords: string[]; slug: string }[] = [
+  { keywords: ['skintific', 'niacinamide'], slug: '10-niacinamide-serum' },
+  { keywords: ['ordinary', 'niacinamide'], slug: 'the-ordinary-niacinamide' },
+  { keywords: ['illiyoon', 'ceramide'], slug: 'illiyoon-ceramide-lotion' },
+  // Tambah produk lain di sini, contoh:
+  // { keywords: ['skintific', 'gel'], slug: 'skintific-gel' },
+];
+
+function getProductHref(rec: Recommendation) {
+  const text = `${rec.brand} ${rec.name}`.toLowerCase();
+
+  const match = PRODUCT_SLUGS.find(p => p.keywords.every(k => text.includes(k)));
+  if (match) return `${PRODUCT_BASE_PATH}/${match.slug}`;
+
+  // Cadangan kalau produk belum ada di daftar: bikin slug dari nama
+  const slug = rec.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return `${PRODUCT_BASE_PATH}/${slug}`;
+}
+
 export default function QuizResultsPage() {
   const [results, setResults] = useState<QuizResults | null>(null);
 
@@ -154,15 +181,18 @@ export default function QuizResultsPage() {
                     {rec.keyIngredient}
                   </div>
                 </div>
-                <button
+                <Link
+                  href={getProductHref(rec)}
                   style={{
                     marginTop: 16,
                     width: '100%',
                     height: 44,
                     backgroundColor: '#6d3b47',
-                    border: 'none',
                     borderRadius: 8,
-                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    textDecoration: 'none',
                     fontFamily: "'Montserrat', sans-serif",
                     fontWeight: 600,
                     fontSize: 14,
@@ -170,7 +200,7 @@ export default function QuizResultsPage() {
                   }}
                 >
                   Shop Now
-                </button>
+                </Link>
               </div>
             </div>
           ))}

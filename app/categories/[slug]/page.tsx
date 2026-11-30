@@ -7,6 +7,16 @@ import { useState, Suspense } from 'react';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
 import { PRODUCTS, Product } from '@/lib/products';
 
+/* Daftar sub-kategori tiap grup (silakan ubah sesuai kebutuhan) */
+const SUB_CATEGORIES: Record<string, string[]> = {
+  Face: ['Cushion', 'Foundation', 'BB & CC Cream', 'Tinted Moisturizer', 'Cake Foundation', 'Loose Powder'],
+  Eyes: ['Eyeshadow', 'Eyeliner', 'Mascara', 'Eyebrow'],
+  Lips: ['Lipstick', 'Lip Tint', 'Lip Gloss', 'Lip Balm'],
+  Cleanser: ['Face Wash', 'Micellar Water', 'Cleansing Balm'],
+  'Face Serum': ['Brightening', 'Hydrating', 'Acne Care'],
+  Moisturizer: ['Gel', 'Cream', 'Lotion'],
+};
+
 function CategorySlugContent() {
   const params = useParams<{ slug: string }>();
   const slug = (params?.slug || 'makeup').toLowerCase();
@@ -16,6 +26,7 @@ function CategorySlugContent() {
   const [minRating, setMinRating] = useState(0);
   const [sortBy, setSortBy] = useState<'default' | 'price-asc' | 'price-desc' | 'rating'>('default');
   const [selectedSub, setSelectedSub] = useState<string>('');
+  const [openGroup, setOpenGroup] = useState<string>(''); // grup yang sedang terbuka
   const [page, setPage] = useState(1);
 
   const filtered = PRODUCTS.filter(p => {
@@ -38,6 +49,16 @@ function CategorySlugContent() {
   const titleLabel = categoryFilter === 'makeup' ? 'Make Up' : 'Skin Care';
   const filterGroups = categoryFilter === 'skincare' ? ['Cleanser', 'Face Serum', 'Moisturizer'] : ['Face', 'Eyes', 'Lips'];
 
+  const handleToggleGroup = (grp: string) => {
+    if (openGroup === grp) {
+      setOpenGroup('');
+      setSelectedSub('');
+    } else {
+      setOpenGroup(grp);
+      setSelectedSub(grp);
+    }
+  };
+
   return (
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#fcfbfd' }}>
       <StoreSidebar activePage="categories">
@@ -47,7 +68,10 @@ function CategorySlugContent() {
               Filters
             </div>
             <button
-              onClick={() => setSelectedSub('')}
+              onClick={() => {
+                setSelectedSub('');
+                setOpenGroup('');
+              }}
               style={{
                 background: 'none',
                 border: 'none',
@@ -63,29 +87,82 @@ function CategorySlugContent() {
             >
               All {titleLabel}
             </button>
-            {filterGroups.map(grp => (
-              <button
-                key={grp}
-                onClick={() => setSelectedSub(selectedSub === grp ? '' : grp)}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  background: 'none',
-                  border: 'none',
-                  padding: '6px 0',
-                  cursor: 'pointer',
-                  fontFamily: "'Montserrat', sans-serif",
-                  fontSize: 16,
-                  color: selectedSub === grp ? '#6d3b47' : '#1f181d',
-                  fontWeight: selectedSub === grp ? 600 : 400,
-                }}
-              >
-                <span>{grp}</span>
-                <span>&#8964;</span>
-              </button>
-            ))}
+
+            {filterGroups.map(grp => {
+              const isOpen = openGroup === grp;
+              const subs = SUB_CATEGORIES[grp] || [];
+              return (
+                <div key={grp}>
+                  <button
+                    onClick={() => handleToggleGroup(grp)}
+                    aria-expanded={isOpen}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      background: 'none',
+                      border: 'none',
+                      padding: '6px 0',
+                      cursor: 'pointer',
+                      fontFamily: "'Montserrat', sans-serif",
+                      fontSize: 16,
+                      color: isOpen ? '#6d3b47' : '#1f181d',
+                      fontWeight: isOpen ? 600 : 400,
+                    }}
+                  >
+                    <span>{grp}</span>
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transition: 'transform 0.25s ease',
+                      }}
+                    >
+                      &#8964;
+                    </span>
+                  </button>
+
+                  {/* Daftar sub-kategori: tersembunyi sampai grup diklik */}
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateRows: isOpen ? '1fr' : '0fr',
+                      transition: 'grid-template-rows 0.25s ease',
+                    }}
+                  >
+                    <div style={{ overflow: 'hidden', minHeight: 0 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '4px 0 8px' }}>
+                        {subs.map(sub => {
+                          const active = selectedSub === sub;
+                          return (
+                            <button
+                              key={sub}
+                              onClick={() => setSelectedSub(active ? grp : sub)}
+                              style={{
+                                textAlign: 'left',
+                                background: active ? '#f8e9ec' : 'transparent',
+                                border: 'none',
+                                borderRadius: 6,
+                                padding: '8px 12px',
+                                cursor: 'pointer',
+                                fontFamily: "'Montserrat', sans-serif",
+                                fontSize: 15,
+                                fontWeight: active ? 700 : 400,
+                                color: '#1f181d',
+                                transition: 'background-color 0.2s',
+                              }}
+                            >
+                              {sub}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           <div style={{ backgroundColor: '#e5dce2', borderRadius: 6, padding: '16px 18px', border: '1px solid #d5c7d0' }}>

@@ -249,9 +249,9 @@ function QuizFormStep({
     'Deep / Rich (dark/deeply tanned)',
   ];
   const undertones = [
-    'Warm',
-    'Neutral',
-    'Cool',
+    'Warm (tends toward warm/yellowish or golden tones)',
+    'Neutral (balanced/somewhere between warm and cool)',
+    'Cool (tends toward cool/reddish or bluish tones)',
   ];
 
   const skinDone = q1.length > 0 && !!q2 && !!q3 && !!q4;
@@ -425,12 +425,16 @@ export default function QuizPage() {
         body: JSON.stringify({ quizType, answers }),
       });
       const data = await response.json();
-      updateBeautyProfile({
-        concerns: answers.concerns || [],
-        sensitivity: answers.reaction?.[0] || 'Not usually sensitive',
-        environment: answers.environment?.[0] || 'Mostly air-conditioned spaces',
-        skinType: data.skinType || 'Personalized',
-      });
+      // Hanya perbarui beauty profile kalau user menjawab pertanyaan kulit
+      // (mode "Shades" tidak punya jawaban concerns, jadi profil lama dibiarkan)
+      if (answers.concerns) {
+        updateBeautyProfile({
+          concerns: answers.concerns,
+          sensitivity: answers.reaction?.[0] || 'Not usually sensitive',
+          environment: answers.environment?.[0] || 'Mostly air-conditioned spaces',
+          skinType: data.skinType || 'Personalized',
+        });
+      }
       sessionStorage.setItem('quizResults', JSON.stringify(data));
       router.push('/quiz/results');
     } catch (error) {

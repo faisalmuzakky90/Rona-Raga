@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
 import { useStore } from '@/context/StoreContext';
 
@@ -135,9 +135,29 @@ const HERO_SLIDES = [
 
 export default function HomePage() {
   const [currentSlide, setCurrentSlide] = useState(0);
+
+  const [hovered, setHovered] = useState(false); // mouse sedang di atas banner
+  const [userPaused, setUserPaused] = useState(false); // dijeda lewat tombol
+  const isPaused = hovered || userPaused;
+
+  // Gulir otomatis: ganti slide tiap 5 detik (ubah angka 5000 kalau mau lebih cepat/lambat).
+  // Berhenti saat mouse di atas banner atau saat dijeda lewat tombol.
+  useEffect(() => {
+    if (isPaused) return;
+    const timer = setInterval(() => {
+      setCurrentSlide(prev => (prev + 1) % HERO_SLIDES.length);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [isPaused, currentSlide]);
   const { isLoggedIn, beautyProfile } = useStore();
 
   const slide = HERO_SLIDES[currentSlide % HERO_SLIDES.length];
+
+  // Kalau beauty profile belum punya concerns, pakai bawaan ini
+  const concerns =
+    beautyProfile.concerns.length > 0
+      ? beautyProfile.concerns
+      : ['Acne', 'Acne marks / dark spots'];
 
   const products = [
     { id: 'the-ordinary-niacinamide', brand: 'The Ordinary', name: 'Ordinary Niacinami...', price: 'Rp 92.000', volume: '30 mL', image: '/images/product-img.png', isHighlighted: true },
@@ -154,8 +174,21 @@ export default function HomePage() {
         <StoreHeader />
 
         <main style={{ marginTop: 151, padding: '0 60px', flex: 1, minWidth: 0 }}>
+          {/* Animasi pergantian slide banner */}
+          <style>{`
+            @keyframes heroSlideIn {
+              from { opacity: 0; transform: translateX(40px); }
+              to   { opacity: 1; transform: translateX(0); }
+            }
+            @media (prefers-reduced-motion: reduce) {
+              .hero-slide-content { animation: none !important; }
+            }
+          `}</style>
+
           {/* Hero Banner (REVISI: fleksibel, tanpa posisi absolute untuk konten) */}
           <section
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
             style={{
               position: 'relative',
               backgroundColor: '#6d3b47',
@@ -189,7 +222,17 @@ export default function HomePage() {
               <Image src="/images/branch.png" alt="" fill style={{ objectFit: 'cover' }} />
             </div>
 
-            <div style={{ position: 'relative', zIndex: 1, flex: '1 1 420px', minWidth: 0 }}>
+            <div
+              key={currentSlide}
+              className="hero-slide-content"
+              style={{
+                position: 'relative',
+                zIndex: 1,
+                flex: '1 1 420px',
+                minWidth: 0,
+                animation: 'heroSlideIn 0.7s ease-out',
+              }}
+            >
               <div
                 style={{
                   fontFamily: "'Playfair Display', serif",
@@ -345,12 +388,33 @@ export default function HomePage() {
                 alignItems: 'center',
               }}
             >
-              {[0, 1, 2, 3, 4].map(i => (
+              <button
+                onClick={() => setUserPaused(p => !p)}
+                aria-label={userPaused ? 'Play slideshow' : 'Pause slideshow'}
+                title={userPaused ? 'Putar' : 'Jeda'}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: '#d9d9d9',
+                  fontSize: 12,
+                  width: 20,
+                  height: 20,
+                  padding: 0,
+                  marginRight: 4,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {userPaused ? '\u25B6' : '\u275A\u275A'}
+              </button>
+              {HERO_SLIDES.map((_, i) => (
                 <div
                   key={i}
-                  onClick={() => setCurrentSlide(i % HERO_SLIDES.length)}
+                  onClick={() => setCurrentSlide(i)}
                   style={{
-                    width: i === currentSlide ? 46 : i === 1 ? 8 : 6,
+                    width: i === currentSlide ? 46 : 8,
                     height: 8,
                     borderRadius: 70,
                     backgroundColor: i === currentSlide ? '#d9d9d9' : 'rgba(217,217,217,0.45)',
@@ -578,7 +642,7 @@ export default function HomePage() {
             >
               {isLoggedIn ? (
                 <>
-                  Tailored for your profile ({beautyProfile.concerns.join(', ')}).{' '}
+                  Tailored for your profile ({concerns.join(', ')}).{' '}
                   <Link href="/profile/beauty" style={{ color: '#e4be44', textDecoration: 'underline' }}>
                     View Beauty Profile
                   </Link>
