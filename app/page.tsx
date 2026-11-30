@@ -140,6 +140,10 @@ export default function HomePage() {
   const [userPaused, setUserPaused] = useState(false); // dijeda lewat tombol
   const isPaused = hovered || userPaused;
 
+  // ─── STATE UNTUK CAROUSEL REKOMENDASI ──────────────────────────────
+  const [recPage, setRecPage] = useState(0);
+  const PRODUCTS_PER_PAGE = 4; // Tampil 4 produk per halaman
+
   // Gulir otomatis: ganti slide tiap 5 detik (ubah angka 5000 kalau mau lebih cepat/lambat).
   // Berhenti saat mouse di atas banner atau saat dijeda lewat tombol.
   useEffect(() => {
@@ -164,7 +168,22 @@ export default function HomePage() {
     { id: 'the-ordinary-niacinamide', brand: 'The Ordinary', name: 'Ordinary Niacinami...', price: 'Rp 92.000', volume: '30 mL', image: '/images/product-img.png', isHighlighted: true },
     { id: 'skintific-niacinamide-serum', brand: 'SKINTIFIC', name: '10% Niacinamide Serum', price: 'Rp117.000', volume: '20 mL', image: '/images/skintific-serum-new.png' },
     { id: 'make-over-two-way-cake', brand: 'Make Over', name: 'Perfect Cover Two...', price: 'Rp 87.000', volume: '12 gr', image: '/images/skintific-cleanser.png' },
+    // Produk dummy tambahan biar slider bisa dites (halaman ke-2)
+    { id: 'dummy-5', brand: 'Somethinc', name: 'Niacinamide + Moisture', price: 'Rp 99.000', volume: '20 mL', image: '/images/product-img.png' },
+    { id: 'dummy-6', brand: 'Avoskin', name: 'Miraculous Retinol', price: 'Rp 120.000', volume: '30 mL', image: '/images/product-img.png' },
+    { id: 'dummy-7', brand: 'Azarine', name: 'Sunscreen SPF 50', price: 'Rp 65.000', volume: '50 mL', image: '/images/product-img.png' },
+    { id: 'dummy-8', brand: 'Wardah', name: 'UV Shield Aqua', price: 'Rp 55.000', volume: '40 mL', image: '/images/product-img.png' },
   ];
+
+  // ─── LOGIKA CAROUSEL PRODUK ────────────────────────────────────────
+  const totalRecPages = Math.ceil(products.length / PRODUCTS_PER_PAGE);
+  // Bagi produk jadi halaman-halaman (4 produk per halaman) supaya bisa digeser dengan animasi
+  const productPages = Array.from({ length: totalRecPages }, (_, p) =>
+    products.slice(p * PRODUCTS_PER_PAGE, (p + 1) * PRODUCTS_PER_PAGE)
+  );
+
+  const nextRecPage = () => setRecPage((prev) => (prev + 1 >= totalRecPages ? 0 : prev + 1));
+  const prevRecPage = () => setRecPage((prev) => (prev === 0 ? totalRecPages - 1 : prev - 1));
 
   return (
     <div style={{ display: 'flex', minHeight: 'calc(100vh / var(--scale, 1))', backgroundColor: '#fcfbfd' }}>
@@ -182,6 +201,7 @@ export default function HomePage() {
             }
             @media (prefers-reduced-motion: reduce) {
               .hero-slide-content { animation: none !important; }
+              .rec-track { transition: none !important; }
             }
           `}</style>
 
@@ -607,7 +627,7 @@ export default function HomePage() {
             </div>
           </section>
 
-          {/* Recommendation Section */}
+          {/* Recommendation Section (CAROUSEL) */}
           <section
             style={{
               marginTop: 40,
@@ -658,7 +678,9 @@ export default function HomePage() {
             </div>
 
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {/* Tombol Kiri */}
               <button
+                onClick={prevRecPage}
                 style={{
                   position: 'absolute',
                   left: 10,
@@ -669,18 +691,44 @@ export default function HomePage() {
                   color: '#fcfbfd',
                   fontWeight: 500,
                   zIndex: 2,
+                  userSelect: 'none',
                 }}
               >
                 &#8249;
               </button>
 
-              <div style={{ display: 'flex', gap: 32, overflowX: 'auto', padding: '4px 0' }}>
-                {products.map((product, i) => (
-                  <ProductCard key={i} {...product} />
-                ))}
+              {/* Jendela carousel: halaman digeser lewat translateX */}
+              <div style={{ overflow: 'hidden', width: '100%' }}>
+                <div
+                  className="rec-track"
+                  style={{
+                    display: 'flex',
+                    transform: `translateX(-${recPage * 100}%)`,
+                    transition: 'transform 0.5s ease-in-out',
+                  }}
+                >
+                  {productPages.map((pageProducts, pageIdx) => (
+                    <div
+                      key={pageIdx}
+                      style={{
+                        flex: '0 0 100%',
+                        display: 'flex',
+                        gap: 32,
+                        justifyContent: 'center',
+                        padding: '4px 0',
+                      }}
+                    >
+                      {pageProducts.map((product, i) => (
+                        <ProductCard key={`${product.id}-${i}`} {...product} />
+                      ))}
+                    </div>
+                  ))}
+                </div>
               </div>
 
+              {/* Tombol Kanan */}
               <button
+                onClick={nextRecPage}
                 style={{
                   position: 'absolute',
                   right: 10,
@@ -691,10 +739,29 @@ export default function HomePage() {
                   color: '#fcfbfd',
                   fontWeight: 500,
                   zIndex: 2,
+                  userSelect: 'none',
                 }}
               >
                 &#8250;
               </button>
+            </div>
+
+            {/* Dots Navigasi */}
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 32, gap: 8 }}>
+              {Array.from({ length: totalRecPages }).map((_, idx) => (
+                <div
+                  key={idx}
+                  onClick={() => setRecPage(idx)}
+                  style={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: '50%',
+                    backgroundColor: recPage === idx ? '#e4be44' : 'rgba(252,251,253,0.3)',
+                    cursor: 'pointer',
+                    transition: 'background-color 0.3s',
+                  }}
+                />
+              ))}
             </div>
           </section>
 
@@ -810,4 +877,4 @@ export default function HomePage() {
       </div>
     </div>
   );
-  }
+}
