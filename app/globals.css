@@ -10,54 +10,75 @@
   --color-sidebar: #f4eff3;
   --color-text: #1f181d;
   --color-text-muted: #665b63;
+
+  /* Ukuran tetap pada lebar desain 1920px */
+  --sidebar-width: 360px;
+  --header-height: 151px;
+
+  /* diisi otomatis oleh ScaleRoot.tsx */
+  --scale: 1;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
-}
-
-html, body {
-  margin: 0;
-  padding: 0;
-  background-color: var(--color-bg);
-  font-family: 'Montserrat', sans-serif;
-  color: var(--color-text);
-  overflow: auto; /* allow scrolling globally */
-  overscroll-behavior: auto;
-  touch-action: auto;
-}
-
-html {
-  zoom: 0.65;
-}
-
-.font-playfair {
-  font-family: 'Playfair Display', serif;
-}
-
-.font-merriweather {
-  font-family: 'Merriweather', serif;
-}
-
-.font-montserrat {
-  font-family: 'Montserrat', sans-serif;
 }
 
 html,
 body {
   margin: 0;
   padding: 0;
-  width: 100%;
-  min-height: 100%;
-  background-color: #6d3b47 !important;
-}
-
-html {
-  height: 100%;
-}
-
-body {
-  min-height: 100vh;
-  min-height: 100dvh;
+  background-color: var(--color-bg);
+  font-family: 'Montserrat', sans-serif;
+  color: var(--color-text);
   overflow-x: hidden;
+}
+
+/* 100vh ikut terkali oleh zoom, jadi dibagi --scale agar pas layar */
+body {
+  min-height: calc(100vh / var(--scale));
+}
+
+.font-playfair { font-family: 'Playfair Display', serif; }
+.font-merriweather { font-family: 'Merriweather', serif; }
+.font-montserrat { font-family: 'Montserrat', sans-serif; }
+
+main {
+  min-width: 0;
+}
+
+main img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* ========================================
+   FIX 100vh UNTUK SEMUA HALAMAN
+   Karena halaman diskalakan (zoom) oleh ScaleRoot, 100vh ikut terkali.
+   Dua aturan ini membetulkannya di semua halaman sekaligus,
+   jadi tidak perlu mengubah minHeight/height di tiap page.tsx.
+======================================== */
+[style*="min-height: 100vh"] {
+  min-height: calc(100vh / var(--scale, 1)) !important;
+}
+
+[style*="height: 100vh"]:not([style*="min-height: 100vh"]) {
+  height: calc(100vh / var(--scale, 1)) !important;
+}
+
+/* ========================================
+   LEBAR SIDEBAR DINAMIS
+   Halaman memakai marginLeft: 360 di inline style. Aturan ini membuatnya
+   otomatis mengikuti --sidebar-width (360 normal, 200 saat sidebar terlipat),
+   jadi tidak perlu mengubah tiap halaman.
+======================================== */
+[style*="margin-left: 360px"] {
+  margin-left: var(--sidebar-width) !important;
+  transition: margin-left 0.2s ease;
+}
+
+/* Overlay gelap halaman Quiz mengikuti lebar sidebar juga */
+[style*="position: fixed"][style*="left: 360px"] {
+  left: var(--sidebar-width) !important;
 }

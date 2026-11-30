@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import Head from "next/head";
 import { StoreProvider } from "@/context/StoreContext";
+import ScaleRoot from "@/components/ScaleRoot";
 
 export const metadata: Metadata = {
   title: "Rona Raga - Your Beauty, Your Way",
@@ -15,12 +15,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id">
-      <head>
-        <Head>
-          <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
-        </Head>
-      </head>
       <body>
+        <ScaleRoot />
         <StoreProvider>{children}</StoreProvider>
       </body>
     </html>

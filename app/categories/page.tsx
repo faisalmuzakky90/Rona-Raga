@@ -108,7 +108,7 @@ export default function CategoriesPage() {
               }}
             >
               <div style={{ position: 'relative', width: 140, height: 140, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
-                <Image src="/images/category-skincare.png" alt="Make Up" fill style={{ objectFit: 'cover' }} />
+                <Image src="/images/category-makeup.png" alt="Make Up" fill style={{ objectFit: 'cover' }} />
               </div>
               <span
                 style={{
@@ -223,6 +223,7 @@ export default function CategoriesPage() {
                     <li key={item}>
                       <Link
                         href={`/categories/${selectedTab}?sub=${encodeURIComponent(item)}`}
+                        replace={false}
                         style={{
                           fontFamily: "'Montserrat', sans-serif",
                           fontWeight: 400,
@@ -242,6 +243,7 @@ export default function CategoriesPage() {
 
           <Link
             href={`/categories/${selectedTab}`}
+            replace={false}
             style={{
               fontFamily: "'Montserrat', sans-serif",
               fontWeight: 600,

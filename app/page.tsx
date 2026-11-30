@@ -12,7 +12,7 @@ function ProductCard({
   brand,
   price,
   volume,
-  image = '/images/Tangan.png',
+  image = '/images/product-img.png',
   isHighlighted = false,
 }: {
   id: string;
@@ -147,23 +147,29 @@ export default function HomePage() {
   ];
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#fcfbfd' }}>
+    <div style={{ display: 'flex', minHeight: 'calc(100vh / var(--scale, 1))', backgroundColor: '#fcfbfd' }}>
       <StoreSidebar activePage="home" />
 
-      <div style={{ marginLeft: 360, flex: 1, display: 'flex', flexDirection: 'column' }}>
+      <div style={{ marginLeft: 360, flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <StoreHeader />
 
-        <main style={{ marginTop: 151, padding: '0 60px', flex: 1 }}>
-          {/* Hero Banner */}
+        <main style={{ marginTop: 151, padding: '0 60px', flex: 1, minWidth: 0 }}>
+          {/* Hero Banner (REVISI: fleksibel, tanpa posisi absolute untuk konten) */}
           <section
             style={{
               position: 'relative',
               backgroundColor: '#6d3b47',
               borderRadius: 10,
-              height: 480,
+              minHeight: 480,
               marginTop: 30,
               overflow: 'hidden',
               border: '2px solid #f4eff3',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '24px 40px',
+              padding: '60px 100px 70px',
             }}
           >
             <div
@@ -183,21 +189,7 @@ export default function HomePage() {
               <Image src="/images/branch.png" alt="" fill style={{ objectFit: 'cover' }} />
             </div>
 
-            <div
-              style={{
-                position: 'absolute',
-                right: 24,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: 420,
-                height: 420,
-                pointerEvents: 'none',
-              }}
-            >
-              <Image src="/images/hero-banner.png" alt="" fill style={{ objectFit: 'cover' }} />
-            </div>
-
-            <div style={{ position: 'absolute', left: 146, top: 80 }}>
+            <div style={{ position: 'relative', zIndex: 1, flex: '1 1 420px', minWidth: 0 }}>
               <div
                 style={{
                   fontFamily: "'Playfair Display', serif",
@@ -206,6 +198,7 @@ export default function HomePage() {
                   color: '#fcfbfd',
                   letterSpacing: '-7.68px',
                   lineHeight: 1,
+                  overflowWrap: 'break-word',
                 }}
               >
                 {slide.title}
@@ -221,68 +214,70 @@ export default function HomePage() {
               >
                 {slide.subtitle}
               </div>
-            </div>
 
-            <Link
-              href="/products/the-ordinary-niacinamide"
-              style={{
-                position: 'absolute',
-                left: 180,
-                top: 280,
-                width: 293,
-                height: 70,
-                backgroundColor: '#e4be44',
-                border: '2px solid #f4eff3',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 10,
-                textDecoration: 'none',
-              }}
-            >
-              <span
+              <Link
+                href={slide.ctaHref}
                 style={{
-                  fontFamily: "'Montserrat', sans-serif",
-                  fontWeight: 700,
-                  fontSize: 32,
-                  color: '#1f181d',
+                  marginTop: 32,
+                  minWidth: 293,
+                  maxWidth: '100%',
+                  height: 70,
+                  padding: '0 24px',
+                  backgroundColor: '#e4be44',
+                  border: '2px solid #f4eff3',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  textDecoration: 'none',
                 }}
               >
-                Shop Now
-              </span>
-            </Link>
+                <span
+                  style={{
+                    fontFamily: "'Montserrat', sans-serif",
+                    fontWeight: 700,
+                    fontSize: 32,
+                    color: '#1f181d',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Shop Now
+                </span>
+              </Link>
+
+              <div
+                style={{
+                  marginTop: 24,
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'baseline',
+                  gap: 8,
+                }}
+              >
+                <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 500, fontSize: 24, color: '#fcfbfd' }}>
+                  {slide.date}
+                </span>
+                <span style={{ color: '#fcfbfd', fontSize: 24 }}>|</span>
+                <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 500, fontSize: 14, color: '#fcfbfd' }}>
+                  {slide.terms}
+                </span>
+              </div>
+            </div>
 
             <div
               style={{
-                position: 'absolute',
-                left: 190,
-                top: 368,
-                display: 'flex',
-                alignItems: 'baseline',
-                gap: 8,
+                position: 'relative',
+                zIndex: 1,
+                flex: '0 1 480px',
+                width: 480,
+                maxWidth: '100%',
+                aspectRatio: '1 / 1',
+                margin: '-30px 0',
+                transform: 'translate(30px, 30px)',
+                pointerEvents: 'none',
               }}
             >
-              <span
-                style={{
-                  fontFamily: "'Montserrat', sans-serif",
-                  fontWeight: 500,
-                  fontSize: 24,
-                  color: '#fcfbfd',
-                }}
-              >
-                {slide.date}
-              </span>
-              <span style={{ color: '#fcfbfd', fontSize: 24 }}>|</span>
-              <span
-                style={{
-                  fontFamily: "'Montserrat', sans-serif",
-                  fontWeight: 500,
-                  fontSize: 14,
-                  color: '#fcfbfd',
-                }}
-              >
-                {slide.terms}
-              </span>
+              <Image src="/images/hero-banner.png" alt="" fill style={{ objectFit: 'cover' }} />
             </div>
 
             <button
@@ -290,6 +285,7 @@ export default function HomePage() {
               aria-label="Previous slide"
               style={{
                 position: 'absolute',
+                zIndex: 2,
                 left: 24,
                 top: '50%',
                 transform: 'translateY(-50%)',
@@ -298,7 +294,7 @@ export default function HomePage() {
                 borderRadius: '50%',
                 border: 'none',
                 backgroundColor: 'rgba(252,251,253,0.85)',
-                zIndex: 10,
+                cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -314,6 +310,7 @@ export default function HomePage() {
               aria-label="Next slide"
               style={{
                 position: 'absolute',
+                zIndex: 2,
                 right: 24,
                 top: '50%',
                 transform: 'translateY(-50%)',
@@ -322,7 +319,7 @@ export default function HomePage() {
                 borderRadius: '50%',
                 border: 'none',
                 backgroundColor: 'rgba(252,251,253,0.85)',
-                zIndex: 10,
+                cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -337,6 +334,7 @@ export default function HomePage() {
             <div
               style={{
                 position: 'absolute',
+                zIndex: 2,
                 bottom: 20,
                 left: 36,
                 backgroundColor: 'rgba(31,24,29,0.7)',
@@ -356,7 +354,7 @@ export default function HomePage() {
                     height: 8,
                     borderRadius: 70,
                     backgroundColor: i === currentSlide ? '#d9d9d9' : 'rgba(217,217,217,0.45)',
-                    zIndex: 10,
+                    cursor: 'pointer',
                     transition: 'all 0.3s',
                   }}
                 />
@@ -364,29 +362,32 @@ export default function HomePage() {
             </div>
           </section>
 
-          {/* Beauty Quiz Banner */}
+          {/* Beauty Quiz Banner (REVISI: responsif, font mengecil + boleh wrap) */}
           <section
             style={{
               marginTop: 30,
               backgroundColor: '#e5dce2',
               borderRadius: 10,
-              height: 120,
+              minHeight: 120,
               display: 'flex',
               alignItems: 'center',
-              padding: '0 30px',
-              gap: 30,
+              flexWrap: 'wrap',
+              padding: '12px 30px',
+              gap: '12px 30px',
+              overflow: 'hidden',
             }}
           >
             <div style={{ position: 'relative', width: 160, height: 118, flexShrink: 0 }}>
-              <Image src="/images/Tangan.png" alt="Makeup" fill style={{ objectFit: 'contain' }} />
+              <Image src="/images/category-makeup.png" alt="Makeup" fill style={{ objectFit: 'contain' }} />
             </div>
 
-            <div style={{ flex: 1 }}>
+            <div style={{ flex: '1 1 320px', minWidth: 0 }}>
               <div
                 style={{
                   fontFamily: "'Playfair Display', serif",
                   fontWeight: 700,
                   fontSize: 40,
+                  lineHeight: 1.2,
                   color: '#1f181d',
                 }}
               >
@@ -397,6 +398,7 @@ export default function HomePage() {
                   fontFamily: "'Montserrat', sans-serif",
                   fontWeight: 400,
                   fontSize: 32,
+                  lineHeight: 1.3,
                   color: '#1f181d',
                 }}
               >
@@ -409,8 +411,9 @@ export default function HomePage() {
               style={{
                 backgroundColor: '#e4be44',
                 border: '2px solid #f4eff3',
-                width: 210,
+                minWidth: 210,
                 height: 70,
+                padding: '0 20px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -424,6 +427,7 @@ export default function HomePage() {
                   fontWeight: 600,
                   fontSize: 24,
                   color: '#1f181d',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 Beauty Quiz
@@ -449,6 +453,7 @@ export default function HomePage() {
                 href="/categories/makeup"
                 style={{
                   width: 419,
+                  maxWidth: '100%',
                   height: 179,
                   backgroundColor: '#e5dce2',
                   borderRadius: 10,
@@ -460,7 +465,7 @@ export default function HomePage() {
                   flexShrink: 0,
                 }}
               >
-                <div style={{ position: 'relative', width: 150, height: 149, borderRadius: '50%', overflow: 'hidden' }}>
+                <div style={{ position: 'relative', width: 150, height: 149, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
                   <Image src="/images/category-skincare.png" alt="Make Up" fill style={{ objectFit: 'cover' }} />
                 </div>
                 <span
@@ -469,6 +474,7 @@ export default function HomePage() {
                     fontWeight: 700,
                     fontSize: 40,
                     color: '#1f181d',
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   Make Up
@@ -479,6 +485,7 @@ export default function HomePage() {
                 href="/categories/skincare"
                 style={{
                   width: 419,
+                  maxWidth: '100%',
                   height: 179,
                   backgroundColor: '#e5dce2',
                   borderRadius: 10,
@@ -490,7 +497,7 @@ export default function HomePage() {
                   flexShrink: 0,
                 }}
               >
-                <div style={{ position: 'relative', width: 150, height: 149, borderRadius: '50%', overflow: 'hidden' }}>
+                <div style={{ position: 'relative', width: 150, height: 149, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
                   <Image src="/images/category-skincare-new.png" alt="Skin Care" fill style={{ objectFit: 'cover' }} />
                 </div>
                 <span
@@ -499,6 +506,7 @@ export default function HomePage() {
                     fontWeight: 700,
                     fontSize: 40,
                     color: '#1f181d',
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   Skin Care
@@ -508,6 +516,7 @@ export default function HomePage() {
               <div
                 style={{
                   width: 300,
+                  maxWidth: '100%',
                   height: 179,
                   backgroundColor: '#e5dce2',
                   borderRadius: 10,
@@ -591,10 +600,11 @@ export default function HomePage() {
                   left: 10,
                   background: 'none',
                   border: 'none',
-                  zIndex: 10,
+                  cursor: 'pointer',
                   fontSize: 40,
                   color: '#fcfbfd',
                   fontWeight: 500,
+                  zIndex: 2,
                 }}
               >
                 &#8249;
@@ -612,10 +622,11 @@ export default function HomePage() {
                   right: 10,
                   background: 'none',
                   border: 'none',
-                  zIndex: 10,
+                  cursor: 'pointer',
                   fontSize: 40,
                   color: '#fcfbfd',
                   fontWeight: 500,
+                  zIndex: 2,
                 }}
               >
                 &#8250;
@@ -623,7 +634,7 @@ export default function HomePage() {
             </div>
           </section>
 
-          {/* What's Trending Section */}
+          {/* What's Trending Section (REVISI: fleksibel) */}
           <section style={{ marginTop: 50, marginBottom: 60 }}>
             <div
               style={{
@@ -642,28 +653,47 @@ export default function HomePage() {
               href="/products/skintific-niacinamide-serum"
               style={{
                 backgroundColor: '#e5dce2',
-                borderRadius: 302,
-                height: 604,
+                borderRadius: 300,
+                minHeight: 560,
                 position: 'relative',
                 overflow: 'hidden',
                 display: 'flex',
+                flexWrap: 'wrap',
                 alignItems: 'center',
+                justifyContent: 'center',
+                gap: '16px 24px',
+                padding: '48px min(489px, 42%) 48px 48px',
                 textDecoration: 'none',
               }}
             >
+              {/* Foto: menempel penuh di kanan, tepi kiri memudar */}
               <div
                 style={{
                   position: 'absolute',
-                  left: 48,
-                  top: 90,
-                  width: 277,
-                  height: 273,
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  width: 'min(560px, 48%)',
+                  WebkitMaskImage: 'linear-gradient(to right, transparent 0%, #000 40%)',
+                  maskImage: 'linear-gradient(to right, transparent 0%, #000 40%)',
+                  pointerEvents: 'none',
+                }}
+              >
+                <Image src="/images/skincare-photo.png" alt="Skincare" fill style={{ objectFit: 'cover', objectPosition: 'center' }} />
+              </div>
+
+              <div
+                style={{
+                  position: 'relative',
+                  width: 220,
+                  height: 216,
+                  flexShrink: 0,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <div style={{ position: 'relative', width: 227, height: 222, transform: 'rotate(-15deg)' }}>
+                <div style={{ position: 'relative', width: 200, height: 196, transform: 'rotate(-15deg)' }}>
                   <Image src="/images/starburst.png" alt="" fill style={{ objectFit: 'contain' }} />
                 </div>
                 <div
@@ -673,23 +703,16 @@ export default function HomePage() {
                     transform: 'rotate(-25deg)',
                     fontFamily: "'Playfair Display', serif",
                     fontWeight: 700,
-                    fontSize: 24,
+                    fontSize: 22,
                     color: '#1f181d',
-                    width: 144,
+                    width: 130,
                   }}
                 >
                   MOST TRENDING
                 </div>
               </div>
 
-              <div
-                style={{
-                  position: 'absolute',
-                  left: '40%',
-                  transform: 'translateX(-50%)',
-                  textAlign: 'center',
-                }}
-              >
+              <div style={{ position: 'relative', flex: '1 1 380px', minWidth: 0, textAlign: 'center' }}>
                 <div
                   style={{
                     fontFamily: "'Playfair Display', serif",
@@ -697,7 +720,8 @@ export default function HomePage() {
                     fontSize: 200,
                     color: '#1f181d',
                     letterSpacing: '-12px',
-                    lineHeight: '100px',
+                    lineHeight: 1,
+                    overflowWrap: 'break-word',
                   }}
                 >
                   PDRN
@@ -706,26 +730,13 @@ export default function HomePage() {
                   style={{
                     fontFamily: "'Playfair Display', serif",
                     fontWeight: 700,
-                    fontSize: 48,
+                    fontSize: 36,
                     color: '#1f181d',
-                    textAlign: 'center',
-                    marginTop: 60,
+                    marginTop: 16,
                   }}
                 >
                   {`The "Insider's Secret" Approach`}
                 </div>
-              </div>
-
-              <div
-                style={{
-                  position: 'absolute',
-                  right: 0,
-                  top: 0,
-                  width: 489,
-                  height: 602,
-                }}
-              >
-                <Image src="/images/skincare-photo.png" alt="Skincare" fill style={{ objectFit: 'cover' }} />
               </div>
             </Link>
           </section>
@@ -735,4 +746,4 @@ export default function HomePage() {
       </div>
     </div>
   );
-}
+  }
