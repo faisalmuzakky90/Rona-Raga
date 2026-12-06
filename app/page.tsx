@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
 import { useStore } from '@/context/StoreContext';
+import Carousel from '@/app/_components/Carousel';
 
 function ProductCard({
   id,
@@ -23,9 +24,13 @@ function ProductCard({
   image?: string;
   isHighlighted?: boolean;
 }) {
+  const [isPressed, setIsPressed] = useState(false);
+
   return (
     <Link
       href={`/products/${id}`}
+      className="rr-card"
+      aria-label={`Lihat produk ${brand} ${name}`}
       style={{
         width: 240,
         height: 383,
@@ -38,8 +43,21 @@ function ProductCard({
         flexShrink: 0,
         textDecoration: 'none',
         display: 'block',
+        transition: 'transform 0.1s, box-shadow 0.1s',
       }}
     >
+      {/* Efek pressed saat tombol diklik */}
+      <span
+        style={{
+          position: 'absolute',
+          inset: 0,
+          borderRadius: 10,
+          backgroundColor: isPressed ? 'rgba(109, 59, 71, 0.1)' : 'transparent',
+          pointerEvents: 'none',
+          transition: 'background-color 0.1s',
+        }}
+      />
+      
       <div
         style={{
           width: '100%',
@@ -133,6 +151,23 @@ const HERO_SLIDES = [
   },
 ];
 
+// Animasi slide in untuk product cards
+const productSlideIn = `
+  @keyframes productSlideIn {
+    from {
+      opacity: 0;
+      transform: translateX(30px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .product-slide-in { animation: none !important; }
+  }
+`;
+
 export default function HomePage() {
   const [currentSlide, setCurrentSlide] = useState(0);
 
@@ -140,12 +175,14 @@ export default function HomePage() {
   const [userPaused, setUserPaused] = useState(false); // dijeda lewat tombol
   const isPaused = hovered || userPaused;
 
+
   // ─── STATE UNTUK CAROUSEL REKOMENDASI ──────────────────────────────
   const [recPage, setRecPage] = useState(0);
   const PRODUCTS_PER_PAGE = 4; // Tampil 4 produk per halaman
 
   // Gulir otomatis: ganti slide tiap 5 detik (ubah angka 5000 kalau mau lebih cepat/lambat).
   // Berhenti saat mouse di atas banner atau saat dijeda lewat tombol.
+
   useEffect(() => {
     if (isPaused) return;
     const timer = setInterval(() => {
@@ -177,6 +214,7 @@ export default function HomePage() {
     { id: 'dummy-8', brand: 'Wardah', name: 'UV Shield Aqua', price: 'Rp 55.000', volume: '40 mL', image: '/images/product-img.png' },
   ];
 
+
   // ─── LOGIKA CAROUSEL PRODUK ────────────────────────────────────────
   const totalRecPages = Math.ceil(products.length / PRODUCTS_PER_PAGE);
 
@@ -202,9 +240,20 @@ export default function HomePage() {
               from { opacity: 0; transform: translateX(40px); }
               to   { opacity: 1; transform: translateX(0); }
             }
+            @keyframes productSlideIn {
+              from {
+                opacity: 0;
+                transform: translateX(30px);
+              }
+              to {
+                opacity: 1;
+                transform: translateX(0);
+              }
+            }
             @media (prefers-reduced-motion: reduce) {
               .hero-slide-content { animation: none !important; }
               .rec-track { transition: none !important; }
+
             }
           `}</style>
 
@@ -283,6 +332,7 @@ export default function HomePage() {
 
               <Link
                 href={slide.ctaHref}
+                className="rr-press"
                 style={{
                   marginTop: 32,
                   minWidth: 293,
@@ -433,12 +483,17 @@ export default function HomePage() {
                 {userPaused ? '\u25B6' : '\u275A\u275A'}
               </button>
               {HERO_SLIDES.map((_, i) => (
-                <div
+                <button
                   key={i}
+                  type="button"
                   onClick={() => setCurrentSlide(i)}
+                  aria-label={`Buka banner ${i + 1}`}
+                  aria-current={i === currentSlide ? 'true' : undefined}
                   style={{
                     width: i === currentSlide ? 46 : 8,
                     height: 8,
+                    border: 'none',
+                    padding: 0,
                     borderRadius: 70,
                     backgroundColor: i === currentSlide ? '#d9d9d9' : 'rgba(217,217,217,0.45)',
                     cursor: 'pointer',
@@ -465,7 +520,7 @@ export default function HomePage() {
             }}
           >
             <div style={{ position: 'relative', width: 160, height: 118, flexShrink: 0 }}>
-              <Image src="/images/category-makeup.png" alt="Makeup" fill style={{ objectFit: 'contain' }} />
+              <Image src="/images/makeover-twc-baru.png" alt="Makeup" fill sizes="160px" style={{ objectFit: 'contain' }} />
             </div>
 
             <div style={{ flex: '1 1 320px', minWidth: 0 }}>
@@ -495,6 +550,7 @@ export default function HomePage() {
 
             <Link
               href="/quiz"
+              className="rr-press"
               style={{
                 backgroundColor: '#e4be44',
                 border: '2px solid #f4eff3',

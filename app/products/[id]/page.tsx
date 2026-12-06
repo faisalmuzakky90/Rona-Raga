@@ -7,6 +7,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
 import { PRODUCTS, formatRupiah } from '@/lib/products';
 import { useStore } from '@/context/StoreContext';
+import { Spinner, useToast } from '@/app/_components/StoreUX';
 
 const INITIAL_REVIEWS = [
   {
@@ -29,10 +30,12 @@ function ProductDetailContent() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { addToCart, isLoggedIn } = useStore();
+  const { toast } = useToast();
 
   const product = PRODUCTS.find(p => p.id === params?.id) || PRODUCTS[0];
   const [selectedSize, setSelectedSize] = useState(0);
   const [qty, setQty] = useState(1);
+  const [adding, setAdding] = useState(false);
   const [addedFeedback, setAddedFeedback] = useState(false);
   const [reviewTab, setReviewTab] = useState<'semua' | 'expert' | 'shopper' | 'photos'>('semua');
   const [userRating, setUserRating] = useState(0);
@@ -42,7 +45,7 @@ function ProductDetailContent() {
   const activeSize = product.sizes ? product.sizes[selectedSize] : { label: product.volume, price: product.price, originalPrice: product.originalPrice };
   const subtotal = activeSize.price * qty;
 
-  const handleAddToCart = () => {
+  const addCurrentToCart = () => {
     addToCart({
       id: `${product.id}-${activeSize.label}`,
       brand: product.brand,
@@ -54,12 +57,32 @@ function ProductDetailContent() {
       qty,
       image: product.image,
     });
-    setAddedFeedback(true);
-    setTimeout(() => setAddedFeedback(false), 1800);
+  };
+
+  const handleAddToCart = () => {
+    if (adding) return;
+    setAdding(true);
+    setAddedFeedback(false);
+
+    // Optimistis: keranjang langsung diperbarui, spinner hanya memberi jeda visual.
+    addCurrentToCart();
+
+    window.setTimeout(() => {
+      setAdding(false);
+      setAddedFeedback(true);
+      toast({
+        tone: 'success',
+        title: 'Masuk ke keranjang',
+        message: `${product.brand} • ${product.name} (${activeSize.label})`,
+        action: { label: 'Lihat keranjang', href: '/cart' },
+      });
+      window.setTimeout(() => setAddedFeedback(false), 1800);
+    }, 400);
   };
 
   const handleCheckoutNow = () => {
-    handleAddToCart();
+    if (adding) return;
+    addCurrentToCart();
     router.push('/checkout');
   };
 
@@ -223,13 +246,17 @@ function ProductDetailContent() {
                 <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid #d9ccd3', borderRadius: 6, marginBottom: 16 }}>
                   <button
                     onClick={() => setQty(Math.max(1, qty - 1))}
-                    style={{ width: 34, height: 34, border: 'none', background: 'none', cursor: 'pointer', fontSize: 18 }}
+                    disabled={qty <= 1}
+                    aria-label="Kurangi jumlah"
+                    title={qty <= 1 ? 'Jumlah minimal 1' : 'Kurangi jumlah'}
+                    style={{ width: 34, height: 34, border: 'none', background: 'none', cursor: qty <= 1 ? 'not-allowed' : 'pointer', fontSize: 18 }}
                   >
                     −
                   </button>
                   <span style={{ width: 36, textAlign: 'center', fontWeight: 600, fontSize: 15 }}>{qty}</span>
                   <button
                     onClick={() => setQty(qty + 1)}
+                    aria-label="Tambah jumlah"
                     style={{ width: 34, height: 34, border: 'none', background: 'none', cursor: 'pointer', fontSize: 18 }}
                   >
                     +
@@ -248,24 +275,44 @@ function ProductDetailContent() {
 
                 <button
                   onClick={handleAddToCart}
+                  disabled={adding}
+                  aria-busy={adding}
+                  className="rr-press"
                   style={{
                     width: '100%',
                     height: 44,
-                    backgroundColor: '#6d3b47',
+                    backgroundColor: addedFeedback ? '#2f7d5b' : '#6d3b47',
                     color: '#fcfbfd',
                     border: 'none',
                     borderRadius: 6,
                     fontFamily: "'Montserrat', sans-serif",
                     fontWeight: 600,
                     fontSize: 15,
-                    cursor: 'pointer',
+                    cursor: adding ? 'not-allowed' : 'pointer',
                     marginBottom: 10,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    transition: 'background-color 0.2s ease',
                   }}
                 >
-                  {addedFeedback ? 'Added to Bag ✓' : 'Add To Cart'}
+                  {adding ? (
+                    <>
+                      <Spinner size={18} color="#fcfbfd" thickness={2.5} label="Menambahkan ke keranjang" />
+                      <span>Menambahkan...</span>
+                    </>
+                  ) : addedFeedback ? (
+                    'Added to Bag ✓'
+                  ) : (
+                    'Add To Cart'
+                  )}
                 </button>
                 <button
                   onClick={handleCheckoutNow}
+                  disabled={adding}
+                  className="rr-press"
+                  title={adding ? 'Tunggu proses add to cart selesai' : 'Checkout produk ini sekarang'}
                   style={{
                     width: '100%',
                     height: 44,

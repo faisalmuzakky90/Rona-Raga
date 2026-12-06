@@ -5,20 +5,50 @@ import Image from 'next/image';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/context/StoreContext';
+import { Spinner, useSafeRedirect, useToast } from '@/app/_components/StoreUX';
 
 export default function SignUpPage() {
   const router = useRouter();
   const { login } = useStore();
+  const { toast } = useToast();
+  const redirect = useSafeRedirect('/profile');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const hasFields = username.trim().length > 0 && email.trim().length > 0 && password.trim().length > 0;
+  const canSubmit = hasFields && !submitting;
+  const loginHref = redirect === '/profile' ? '/login' : `/login?redirect=${encodeURIComponent(redirect)}`;
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    login(email || 'alya.putri@example.com', username || 'Alya Putri');
-    router.push('/profile');
+    if (submitting) return;
+
+    if (!hasFields) {
+      const message = 'Isi username, email, dan password terlebih dahulu.';
+      setError(message);
+      toast({ tone: 'error', title: 'Belum bisa mendaftar', message });
+      return;
+    }
+
+    setError('');
+    setSubmitting(true);
+    try {
+      // Demo autentikasi: beri jeda singkat agar status loading terlihat.
+      await new Promise(resolve => window.setTimeout(resolve, 550));
+      login(email.trim(), username.trim());
+      toast({ tone: 'success', title: 'Akun berhasil dibuat', message: 'Selamat datang di Rona Raga!' });
+      router.push(redirect);
+    } catch {
+      setSubmitting(false);
+      const message = 'Terjadi kesalahan saat membuat akun. Silakan coba lagi.';
+      setError(message);
+      toast({ tone: 'error', title: 'Gagal mendaftar', message });
+    }
   };
 
   return (
@@ -109,6 +139,33 @@ export default function SignUpPage() {
         >
           Enter your account for unlimited shopping experience.
         </p>
+
+        {error && (
+          <div
+            role="alert"
+            style={{
+              marginBottom: 20,
+              backgroundColor: '#fbeaec',
+              border: '1px solid #e7b3ba',
+              borderRadius: 10,
+              padding: '12px 16px',
+              fontFamily: "'Montserrat', sans-serif",
+              fontSize: 15,
+              color: '#8a2f3c',
+              lineHeight: 1.45,
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 10,
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }}>
+              <circle cx="12" cy="12" r="9" stroke="#a63d4b" strokeWidth="1.8" />
+              <path d="M12 7.5v5.5" stroke="#a63d4b" strokeWidth="2" strokeLinecap="round" />
+              <circle cx="12" cy="16.5" r="1.1" fill="#a63d4b" />
+            </svg>
+            <span>{error}</span>
+          </div>
+        )}
 
         {/* Username */}
         <div style={{ marginBottom: 20 }}>
@@ -255,22 +312,53 @@ export default function SignUpPage() {
         {/* Create Account button */}
         <button
           type="submit"
+          disabled={!canSubmit}
+          aria-busy={submitting}
+          className="rr-press"
+          title={hasFields ? 'Buat akun baru' : 'Lengkapi username, email, dan password'}
           style={{
             width: '100%',
             height: 80,
             backgroundColor: '#e4be44',
             border: 'none',
             borderRadius: 26,
-            cursor: 'pointer',
+            cursor: canSubmit ? 'pointer' : 'not-allowed',
             fontFamily: "'Montserrat', sans-serif",
             fontWeight: 700,
             fontSize: 32,
             color: '#1f181d',
-            marginBottom: 22,
+            marginBottom: 8,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 12,
           }}
         >
-          Create Account
+          {submitting ? (
+            <>
+              <Spinner size={28} color="#1f181d" thickness={3} label="Membuat akun" />
+              <span style={{ fontSize: 28 }}>Memproses...</span>
+            </>
+          ) : (
+            'Create Account'
+          )}
         </button>
+
+        <div
+          aria-live="polite"
+          style={{
+            minHeight: 22,
+            marginBottom: 16,
+            textAlign: 'center',
+            fontFamily: "'Montserrat', sans-serif",
+            fontSize: 13,
+            color: hasFields ? '#2f7d5b' : '#8a6a76',
+          }}
+        >
+          {hasFields
+            ? 'Data sudah lengkap. Klik Create Account untuk mendaftar.'
+            : 'Isi username, email, dan password untuk mengaktifkan tombol.'}
+        </div>
 
         {/* Login link */}
         <div
@@ -283,7 +371,7 @@ export default function SignUpPage() {
           }}
         >
           Already Have an Account?{' '}
-          <Link href="/login" style={{ color: '#6d3b47', textDecoration: 'none' }}>
+          <Link href={loginHref} style={{ color: '#6d3b47', textDecoration: 'none' }}>
             Log In
           </Link>
         </div>

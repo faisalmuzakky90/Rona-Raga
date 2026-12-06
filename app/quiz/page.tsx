@@ -1,15 +1,21 @@
 'use client';
 
-import { useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { StoreSidebar, StoreHeader } from '@/components/StoreShell';
 import { useStore } from '@/context/StoreContext';
+import { LoadingOverlay, Spinner, useStoredLogin, useToast, LoadingButton } from '@/app/_components/StoreUX';
+
+// Hook to check if user is logged in
 
 /* ============================================================
-   Langkah 1: pilih apa yang ingin diketahui
-   3 tombol selalu sejajar satu baris (seperti gambar 4)
+   Step 1: choose what you want to discover
+   3 buttons always aligned in one row (like image 4)
    ============================================================ */
 function QuizStep1({ onSelect }: { onSelect: (choice: string) => void }) {
+  const isLoggedIn = useStoredLogin();
+
   const options = [
     { key: 'skin-type', label: 'Skin Type' },
     { key: 'shades', label: 'Shades' },
@@ -53,38 +59,233 @@ function QuizStep1({ onSelect }: { onSelect: (choice: string) => void }) {
         What you want to discover ?
       </div>
 
-      <div style={{ display: 'flex', gap: 24, flexWrap: 'nowrap' }}>
-        {options.map(o => (
-          <button
-            key={o.key}
-            onClick={() => onSelect(o.key)}
+      {/* If not logged in, show message and disable options */}
+      {!isLoggedIn && (
+        <div
+          style={{
+            marginTop: 32,
+            fontFamily: "'Montserrat', sans-serif",
+            fontSize: 16,
+            color: '#6d3b47',
+            textAlign: 'center',
+          }}
+        >
+          <p>Please log in first to take the quiz.</p>
+          <LoadingButton
+            isLoading={false}
+            onClick={() => window.location.href = '/login'}
             style={{
-              width: 306,
-              height: 69,
-              flexShrink: 0,
-              backgroundColor: '#6d3b47',
+              marginTop: 16,
+              width: 180,
+              height: 48,
+              backgroundColor: '#1f181d',
               border: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              overflow: 'hidden',
+              borderRadius: 6,
+              color: '#fcfbfd',
+              fontFamily: "'Montserrat', sans-serif",
+              fontSize: 16,
+              fontWeight: 600,
             }}
           >
-            <span
+            Log In Now
+          </LoadingButton>
+        </div>
+      )}
+
+      {/* Buttons only active when logged in */}
+      {isLoggedIn && (
+        <div style={{ display: 'flex', gap: 24, flexWrap: 'nowrap' }}>
+          {options.map(o => (
+            <button
+              key={o.key}
+              onClick={() => onSelect(o.key)}
+              className="rr-press"
               style={{
-                fontFamily: "'Montserrat', sans-serif",
-                fontWeight: 600,
-                fontSize: 24,
-                color: '#fcfbfd',
-                whiteSpace: 'nowrap',
+                width: 306,
+                height: 69,
+                flexShrink: 0,
+                backgroundColor: '#6d3b47',
+                border: 'none',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                overflow: 'hidden',
               }}
             >
-              {o.label}
-            </span>
-          </button>
-        ))}
+              <span
+                style={{
+                  fontFamily: "'Montserrat', sans-serif",
+                  fontWeight: 600,
+                  fontSize: 24,
+                  color: '#fcfbfd',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {o.label}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ============================================================
+   Login gate: quiz cannot be taken until user logs in
+   ============================================================ */
+function QuizLoginGate() {
+  return (
+    <div
+      className="rr-fade-up"
+      style={{
+        backgroundColor: '#e5dce2',
+        borderRadius: 10,
+        padding: '64px 80px',
+        minHeight: 560,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        textAlign: 'center',
+      }}
+    >
+      <div
+        style={{
+          width: 104,
+          height: 104,
+          borderRadius: '50%',
+          backgroundColor: '#f3ebef',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: 26,
+        }}
+      >
+        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="4" y="10" width="16" height="11" rx="2.5" stroke="#6d3b47" strokeWidth="1.8" />
+          <path d="M8 10V7.5a4 4 0 0 1 8 0V10" stroke="#6d3b47" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="12" cy="15.5" r="1.6" fill="#6d3b47" />
+        </svg>
       </div>
+
+      <div
+        style={{
+          fontFamily: "'Playfair Display', serif",
+          fontWeight: 700,
+          fontSize: 46,
+          lineHeight: 1.15,
+          color: '#1f181d',
+          marginBottom: 16,
+          maxWidth: 920,
+        }}
+      >
+        Login first to start Beauty Quiz
+      </div>
+
+      <p
+        style={{
+          fontFamily: "'Montserrat', sans-serif",
+          fontWeight: 400,
+          fontSize: 18,
+          color: '#4b4146',
+          lineHeight: 1.65,
+          maxWidth: 680,
+          margin: '0 0 20px',
+        }}
+      >
+        To save your answers to your Beauty Profile and get truly personalized recommendations, you need to log in to your Rona Raga account first.
+      </p>
+
+      <div
+        style={{
+          backgroundColor: '#f3ebef',
+          borderRadius: 10,
+          padding: '14px 22px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          marginBottom: 34,
+        }}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" stroke="#6d3b47" strokeWidth="1.8" />
+          <path d="M12 7.5v5.5" stroke="#6d3b47" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="12" cy="16.5" r="1.1" fill="#6d3b47" />
+        </svg>
+        <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 15, color: '#6d3b47' }}>
+          Options and quiz questions are locked until you log in.
+        </span>
+      </div>
+
+      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center' }}>
+        <Link
+          href="/login?redirect=%2Fquiz"
+          className="rr-press"
+          style={{
+            minWidth: 240,
+            height: 64,
+            padding: '0 28px',
+            backgroundColor: '#e4be44',
+            border: '2px solid #f4eff3',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            textDecoration: 'none',
+          }}
+        >
+          <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 24, color: '#1f181d' }}>
+            Log In to Continue
+          </span>
+        </Link>
+
+        <Link
+          href="/signup?redirect=%2Fquiz"
+          className="rr-press"
+          style={{
+            minWidth: 200,
+            height: 64,
+            padding: '0 28px',
+            backgroundColor: 'transparent',
+            border: '2px solid #6d3b47',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            textDecoration: 'none',
+          }}
+        >
+          <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 22, color: '#6d3b47' }}>
+            Create Account
+          </span>
+        </Link>
+      </div>
+
+      <div style={{ marginTop: 20, fontFamily: "'Montserrat', sans-serif", fontSize: 14, color: '#6b5864' }}>
+        Free, and you can continue the quiz right after logging in.
+      </div>
+    </div>
+  );
+}
+
+function QuizAuthLoading() {
+  return (
+    <div
+      style={{
+        backgroundColor: '#e5dce2',
+        borderRadius: 10,
+        minHeight: 500,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 16,
+      }}
+    >
+      <Spinner size={40} label="Checking login status" />
+      <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 500, fontSize: 15, color: '#6b5864' }}>
+        Checking login status...
+      </span>
     </div>
   );
 }
@@ -193,31 +394,33 @@ function OptionButton({
 }
 
 /* ============================================================
-   Langkah 2: form pertanyaan
-   - skin-type            -> pertanyaan kulit (4)
-   - shades               -> pertanyaan shade (2)
-   - shades-and-skin-type -> semuanya (6)
+   Step 2: question form
+   - skin-type            -> skin questions (4)
+   - shades               -> shade questions (2)
+   - shades-and-skin-type -> all (6)
    ============================================================ */
 function QuizFormStep({
   quizType,
   onSubmit,
+  errorMessage,
 }: {
   quizType: string;
   onSubmit: (answers: Record<string, string[]>) => void;
+  errorMessage?: string;
 }) {
-  // Pertanyaan skin type
+  // Skin type questions
   const [q1, setQ1] = useState<string[]>([]);
   const [q2, setQ2] = useState('');
   const [q3, setQ3] = useState('');
   const [q4, setQ4] = useState('');
-  // Pertanyaan shades
+  // Shade questions
   const [tone, setTone] = useState('');
   const [undertone, setUndertone] = useState('');
 
   const showSkin = quizType !== 'shades';
   const showShade = quizType !== 'skin-type';
   const totalQuestions = (showSkin ? 4 : 0) + (showShade ? 2 : 0);
-  const shadeStart = showSkin ? 5 : 1; // nomor awal pertanyaan shade
+  const shadeStart = showSkin ? 5 : 1; // starting number for shade questions
 
   const toggleQ1 = (val: string) => {
     if (q1.includes(val)) {
@@ -258,10 +461,15 @@ function QuizFormStep({
   const shadeDone = !!tone && !!undertone;
   const isComplete = (!showSkin || skinDone) && (!showShade || shadeDone);
 
+  const answeredCount =
+    (showSkin ? [q1.length > 0, !!q2, !!q3, !!q4].filter(Boolean).length : 0) +
+    (showShade ? [!!tone, !!undertone].filter(Boolean).length : 0);
+  const progressPercent = totalQuestions > 0 ? Math.round((answeredCount / totalQuestions) * 100) : 0;
+
   const divider = <div style={{ height: 1, backgroundColor: '#e8dfe3', marginBottom: 24 }} />;
 
   return (
-    <div style={{ backgroundColor: '#e5dce2', borderRadius: 10, maxHeight: 853, overflow: 'auto' }}>
+    <div className="rr-fade-up" style={{ backgroundColor: '#e5dce2', borderRadius: 10, maxHeight: 853, overflow: 'auto' }}>
       <div style={{ backgroundColor: '#e5dce2', borderRadius: 10, padding: '43px 80px 60px' }}>
         {/* Header */}
         <div style={{ marginBottom: 24 }}>
@@ -370,30 +578,94 @@ function QuizFormStep({
             </>
           )}
 
-          <button
-            onClick={() =>
-              onSubmit({
-                ...(showSkin && { concerns: q1, reaction: [q2], environment: [q3], feeling: [q4] }),
-                ...(showShade && { tone: [tone], undertone: [undertone] }),
-              })
-            }
-            disabled={!isComplete}
+          {errorMessage && (
+            <div
+              role="alert"
+              style={{
+                marginBottom: 20,
+                backgroundColor: '#fbeaec',
+                border: '1px solid #e7b3ba',
+                borderRadius: 8,
+                padding: '12px 16px',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 10,
+                fontFamily: "'Montserrat', sans-serif",
+                fontSize: 14,
+                color: '#8a2f3c',
+                lineHeight: 1.5,
+              }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }}>
+                <circle cx="12" cy="12" r="9" stroke="#a63d4b" strokeWidth="1.8" />
+                <path d="M12 7.5v5.5" stroke="#a63d4b" strokeWidth="2" strokeLinecap="round" />
+                <circle cx="12" cy="16.5" r="1.1" fill="#a63d4b" />
+              </svg>
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
+          <div style={{ marginBottom: 18 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 13, color: '#6b5864' }}>
+                Answer progress
+              </span>
+              <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 13, color: isComplete ? '#2f7d5b' : '#6d3b47' }}>
+                {answeredCount} / {totalQuestions} answered
+              </span>
+            </div>
+            <div style={{ height: 8, borderRadius: 99, backgroundColor: '#e8dfe3', overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: `${progressPercent}%`,
+                  height: '100%',
+                  borderRadius: 99,
+                  backgroundColor: isComplete ? '#2f7d5b' : '#6d3b47',
+                  transition: 'width 0.3s ease, background-color 0.3s ease',
+                }}
+              />
+            </div>
+          </div>
+
+          <LoadingButton
+  isLoading={isSubmitting}
+  onClick={() =>
+    onSubmit({
+      ...(showSkin && { concerns: q1, reaction: [q2], environment: [q3], feeling: [q4] }),
+      ...(showShade && { tone: [tone], undertone: [undertone] }),
+    })
+  }
+  disabled={!isComplete}
+  loadingText="Menyusun rekomendasi..."
+  style={{
+    width: '100%',
+    height: 56,
+    backgroundColor: isComplete ? '#6d3b47' : '#c4a5ac',
+    border: 'none',
+    borderRadius: 8,
+    fontFamily: "'Montserrat', sans-serif",
+    fontWeight: 600,
+    fontSize: 18,
+    color: '#fcfbfd',
+  }}
+>
+  {isComplete ? 'Get My Recommendations →' : 'Complete all questions first'}
+</LoadingButton>
+
+          <div
+            aria-live="polite"
             style={{
-              width: '100%',
-              height: 56,
-              backgroundColor: isComplete ? '#6d3b47' : '#c4a5ac',
-              border: 'none',
-              borderRadius: 8,
-              cursor: isComplete ? 'pointer' : 'not-allowed',
+              marginTop: 10,
+              textAlign: 'center',
               fontFamily: "'Montserrat', sans-serif",
-              fontWeight: 600,
-              fontSize: 18,
-              color: '#fcfbfd',
-              transition: 'background-color 0.2s',
+              fontSize: 13,
+              color: isComplete ? '#2f7d5b' : '#8a6a76',
             }}
           >
-            Get My Recommendations →
-          </button>
+            {isComplete
+              ? 'All questions answered. Click the button to see your recommendations.'
+              : 'Complete all questions first so this button can be clicked.'}
+          </div>
         </div>
       </div>
     </div>
@@ -405,18 +677,52 @@ function QuizFormStep({
    ============================================================ */
 export default function QuizPage() {
   const router = useRouter();
-  const { updateBeautyProfile } = useStore();
+  const { isLoggedIn, updateBeautyProfile } = useStore();
+  const { toast } = useToast();
+  const storedLogin = useStoredLogin();
+  const authChecked = storedLogin !== null;
   const [step, setStep] = useState<'intro' | 'form'>('intro');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitStep, setSubmitStep] = useState(0);
   const [quizType, setQuizType] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const overlaySteps = [
+    'Analyzing your answers and skin type...',
+    'Matching active ingredients to your skin needs...',
+    'Preparing the best product recommendations...',
+  ];
+
+  useEffect(() => {
+    if (!isSubmitting) return;
+    const timer = window.setInterval(() => {
+      setSubmitStep(current => Math.min(current + 1, overlaySteps.length - 1));
+    }, 2200);
+    return () => window.clearInterval(timer);
+  }, [isSubmitting, overlaySteps.length]);
+
+  const authed = isLoggedIn || storedLogin === true;
 
   const handleSelectType = (type: string) => {
+    if (!authed) {
+      toast({ tone: 'error', title: 'Login required', message: 'Log in to your account first to start the Beauty Quiz.' });
+      return;
+    }
     setQuizType(type);
+    setErrorMessage('');
     setStep('form');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSubmit = async (answers: Record<string, string[]>) => {
+    if (!authed) {
+      toast({ tone: 'error', title: 'Session expired', message: 'Please log in again to continue the quiz.' });
+      return;
+    }
     if (isSubmitting) return;
+
+    setErrorMessage('');
+    setSubmitStep(0);
     setIsSubmitting(true);
     try {
       const response = await fetch('/api/quiz/recommendations', {
@@ -424,9 +730,18 @@ export default function QuizPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ quizType, answers }),
       });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch recommendations (${response.status})`);
+      }
+
       const data = await response.json();
-      // Hanya perbarui beauty profile kalau user menjawab pertanyaan kulit
-      // (mode "Shades" tidak punya jawaban concerns, jadi profil lama dibiarkan)
+      if (!data || !Array.isArray(data.recommendations)) {
+        throw new Error('Invalid recommendation format');
+      }
+
+      // Only update beauty profile if user answered skin questions
+      // (mode "Shades" has no concerns answers, so leave old profile as-is)
       if (answers.concerns) {
         updateBeautyProfile({
           concerns: answers.concerns,
@@ -435,11 +750,20 @@ export default function QuizPage() {
           skinType: data.skinType || 'Personalized',
         });
       }
+
       sessionStorage.setItem('quizResults', JSON.stringify(data));
+      toast({
+        tone: 'success',
+        title: 'Recommendations ready!',
+        message: 'We have prepared the products that best match you.',
+      });
       router.push('/quiz/results');
     } catch (error) {
       console.error('Error getting recommendations:', error);
       setIsSubmitting(false);
+      const message = 'Failed to prepare recommendations. Check your internet connection and try again.';
+      setErrorMessage(message);
+      toast({ tone: 'error', title: 'Failed to load recommendations', message });
     }
   };
 
@@ -465,6 +789,7 @@ export default function QuizPage() {
         />
 
         <main
+          aria-busy={isSubmitting}
           style={{
             marginTop: 151,
             padding: '57px 87px',
@@ -474,12 +799,34 @@ export default function QuizPage() {
             zIndex: 15,
           }}
         >
-          {step === 'intro' && <QuizStep1 onSelect={handleSelectType} />}
-          {step === 'form' && <QuizFormStep quizType={quizType} onSubmit={handleSubmit} />}
+          {!authChecked ? (
+            <QuizAuthLoading />
+          ) : !authed ? (
+            <QuizLoginGate />
+          ) : (
+            <>
+              {step === 'intro' && (
+                <div className="rr-fade-up">
+                  <QuizStep1 onSelect={handleSelectType} />
+                </div>
+              )}
+              {step === 'form' && (
+                <QuizFormStep quizType={quizType} onSubmit={handleSubmit} errorMessage={errorMessage} />
+              )}
+            </>
+          )}
         </main>
 
         <div style={{ height: 65, backgroundColor: '#6d3b47' }} />
       </div>
+
+      <LoadingOverlay
+        open={isSubmitting}
+        title="Preparing your personal recommendations"
+        message="We are processing your answers with AI. This usually takes just a few seconds."
+        steps={overlaySteps}
+        activeStep={submitStep}
+      />
     </div>
   );
 }

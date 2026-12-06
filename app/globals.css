@@ -82,3 +82,193 @@ main img {
 [style*="position: fixed"][style*="left: 360px"] {
   left: var(--sidebar-width) !important;
 }
+
+/* ========================================
+   UX GLOBAL: STATE TOMBOL, FOKUS, & NOTIFIKASI
+   ======================================== */
+
+::selection {
+  background-color: #e4be44;
+  color: #1f181d;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Tombol nonaktif selalu terlihat "tidak bisa diklik" */
+button:disabled {
+  cursor: not-allowed !important;
+  opacity: 0.55;
+}
+
+/* Umpan balik saat kursor menekan tombol */
+button:not(:disabled):active {
+  filter: brightness(0.94);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #e4be44;
+  outline-offset: 3px;
+}
+
+input:focus-visible {
+  outline: 3px solid #e4be44 !important;
+  outline-offset: 1px;
+}
+
+/* Class bantu untuk tombol/link agar terasa bisa ditekan */
+.rr-press {
+  transition: transform 0.12s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.rr-press:not(:disabled):hover {
+  filter: brightness(0.96);
+  box-shadow: 0 10px 26px rgba(109, 59, 71, 0.2);
+}
+
+.rr-press:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* Class bantu untuk kartu produk */
+.rr-card {
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.rr-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 18px 34px rgba(109, 59, 71, 0.18);
+  border-color: #e4be44 !important;
+}
+
+.rr-card:active {
+  transform: translateY(-2px) scale(0.995);
+}
+
+/* ========================================
+   CAROUSEL GESER
+   ======================================== */
+
+.rr-carousel {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overscroll-behavior-x: contain;
+}
+
+.rr-carousel::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.rr-carousel > * {
+  scroll-snap-stop: always;
+}
+
+/* ========================================
+   ANIMASI
+   ======================================== */
+
+@keyframes rr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes rr-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.rr-toast {
+  animation: rr-toast-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes rr-toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.rr-toast-progress {
+  transform-origin: left center;
+  animation-name: rr-toast-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes rr-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rr-fade-up {
+  animation: rr-fade-up 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes rr-loading-bar {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+.rr-loading-bar {
+  animation: rr-loading-bar 1.15s ease-in-out infinite;
+}
+
+/* Navigasi antar halaman */
+.rr-nav-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  z-index: 9999;
+  pointer-events: none;
+  background-color: transparent;
+}
+
+.rr-nav-progress > div {
+  background-image: linear-gradient(90deg, #e4be44 0%, #b07a4e 55%, #6d3b47 100%);
+  box-shadow: 0 0 12px rgba(228, 190, 68, 0.75);
+  transition: width 0.22s ease;
+}
+
+/* ========================================
+   PREFERS REDUCED MOTION
+   ======================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

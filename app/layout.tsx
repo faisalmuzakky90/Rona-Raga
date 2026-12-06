@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import "./globals.css";
 import { StoreProvider } from "@/context/StoreContext";
 import ScaleRoot from "@/components/ScaleRoot";
+import { NavigationProgress, ToastProvider } from "@/app/_components/StoreUX";
 
 export const metadata: Metadata = {
   title: "Rona Raga - Your Beauty, Your Way",
@@ -17,7 +19,14 @@ export default function RootLayout({
     <html lang="id">
       <body>
         <ScaleRoot />
-        <StoreProvider>{children}</StoreProvider>
+        <StoreProvider>
+          <ToastProvider>
+            <Suspense fallback={null}>
+              <NavigationProgress />
+            </Suspense>
+            {children}
+          </ToastProvider>
+        </StoreProvider>
       </body>
     </html>
   );

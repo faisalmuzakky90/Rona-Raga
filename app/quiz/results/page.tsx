@@ -4,6 +4,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
+import { useStore } from '@/context/StoreContext';
+import { Spinner } from '@/app/_components/StoreUX';
 
 interface Recommendation {
   name: string;
@@ -82,14 +84,72 @@ function getProductHref(rec: Recommendation) {
 }
 
 export default function QuizResultsPage() {
+  const { isLoggedIn } = useStore();
   const [results, setResults] = useState<QuizResults | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    const stored = sessionStorage.getItem('quizResults');
-    if (stored) {
-      setResults(JSON.parse(stored));
+    try {
+      const stored = sessionStorage.getItem('quizResults');
+      if (stored) {
+        setResults(JSON.parse(stored));
+      }
+    } catch {
+      // Abaikan data rusak / storage tidak tersedia
     }
+    setLoaded(true);
   }, []);
+
+  if (!loaded) {
+    return (
+      <PageShell centered>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+          <Spinner size={42} label="Memuat hasil kuis" />
+          <span style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 15, color: '#665b63' }}>
+            Memuat hasil kuis...
+          </span>
+        </div>
+      </PageShell>
+    );
+  }
+
+  if (!isLoggedIn) {
+    return (
+      <PageShell centered>
+        <div style={{ textAlign: 'center', maxWidth: 580 }}>
+          <div style={{ width: 84, height: 84, borderRadius: '50%', backgroundColor: '#f3ebef', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
+            <svg width="38" height="38" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="4" y="10" width="16" height="11" rx="2.5" stroke="#6d3b47" strokeWidth="1.8" />
+              <path d="M8 10V7.5a4 4 0 0 1 8 0V10" stroke="#6d3b47" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+          </div>
+          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 34, fontWeight: 700, color: '#1f181d', marginBottom: 12 }}>
+            Login untuk melihat hasil kuis
+          </div>
+          <p style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 16, color: '#665b63', lineHeight: 1.6, margin: '0 0 26px' }}>
+            Hasil rekomendasi terhubung dengan Beauty Profile-mu, jadi kamu perlu masuk ke akun terlebih dahulu.
+          </p>
+          <Link
+            href="/login?redirect=%2Fquiz"
+            className="rr-press"
+            style={{
+              display: 'inline-block',
+              backgroundColor: '#6d3b47',
+              color: '#fcfbfd',
+              padding: '16px 34px',
+              textDecoration: 'none',
+              fontFamily: "'Montserrat', sans-serif",
+              fontWeight: 600,
+              fontSize: 18,
+              borderRadius: 8,
+            }}
+          >
+            Login untuk Lanjut
+          </Link>
+        </div>
+      </PageShell>
+    );
+  }
 
   if (!results) {
     return (

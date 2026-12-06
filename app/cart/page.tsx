@@ -7,10 +7,12 @@ import { useRouter } from 'next/navigation';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
 import { useStore } from '@/context/StoreContext';
 import { formatRupiah } from '@/lib/products';
+import { useToast } from '@/app/_components/StoreUX';
 
 export default function CartPage() {
   const router = useRouter();
   const { cart, updateQty, removeItem, toggleSelect, toggleSelectAll } = useStore();
+  const { toast } = useToast();
   const [voucherApplied, setVoucherApplied] = useState(false);
 
   const selectedItems = cart.filter(item => item.selected);
@@ -174,16 +176,25 @@ export default function CartPage() {
                       {/* Bottom row: Remove & Qty */}
                       <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 18 }}>
                         <button
-                          onClick={() => removeItem(item.id)}
-                          aria-label="Remove item"
+                          onClick={() => {
+                            removeItem(item.id);
+                            toast({
+                              tone: 'info',
+                              title: 'Produk dihapus',
+                              message: `${item.brand} • ${item.name}`,
+                            });
+                          }}
+                          aria-label={`Hapus ${item.name} dari keranjang`}
                           style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}
                         >
-                          <Image src="/images/icon-trash.svg" alt="Remove" width={20} height={20} />
+                          <Image src="/images/icon-trash.svg" alt="" width={20} height={20} />
                         </button>
 
                         <button
                           onClick={() => updateQty(item.id, -1)}
-                          aria-label="Decrease quantity"
+                          disabled={item.qty <= 1}
+                          aria-label="Kurangi jumlah"
+                          title={item.qty <= 1 ? 'Jumlah minimal 1' : 'Kurangi jumlah'}
                           style={{
                             width: 34,
                             height: 34,
@@ -192,7 +203,7 @@ export default function CartPage() {
                             backgroundColor: '#f3ebef',
                             color: '#6d3b47',
                             fontSize: 18,
-                            cursor: 'pointer',
+                            cursor: item.qty <= 1 ? 'not-allowed' : 'pointer',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -257,7 +268,17 @@ export default function CartPage() {
                     Pilih voucher, payment promotion, redeem e-Gift Card, dan Soco Point
                   </p>
                   <button
-                    onClick={() => setVoucherApplied(!voucherApplied)}
+                    onClick={() => {
+                      const next = !voucherApplied;
+                      setVoucherApplied(next);
+                      toast({
+                        tone: next ? 'success' : 'info',
+                        title: next ? 'Voucher berhasil dipakai' : 'Voucher dilepas',
+                        message: next ? 'Potongan Rp20.000 sudah diterapkan ke subtotal.' : 'Subtotal kembali ke harga normal.',
+                      });
+                    }}
+                    className="rr-press"
+                    aria-pressed={voucherApplied}
                     style={{
                       width: '100%',
                       padding: '10px 14px',
@@ -302,6 +323,8 @@ export default function CartPage() {
                   <button
                     disabled={selectedQty === 0}
                     onClick={() => router.push('/checkout')}
+                    className="rr-press"
+                    title={selectedQty === 0 ? 'Pilih minimal satu produk terlebih dahulu' : 'Lanjut ke checkout'}
                     style={{
                       width: '100%',
                       height: 46,
@@ -317,6 +340,20 @@ export default function CartPage() {
                   >
                     Checkout ({selectedQty})
                   </button>
+                  <div
+                    aria-live="polite"
+                    style={{
+                      marginTop: 10,
+                      textAlign: 'center',
+                      fontFamily: "'Montserrat', sans-serif",
+                      fontSize: 12,
+                      color: selectedQty === 0 ? '#8a6a76' : '#2f7d5b',
+                    }}
+                  >
+                    {selectedQty === 0
+                      ? 'Pilih minimal satu produk untuk mengaktifkan tombol Checkout.'
+                      : 'Produk yang dipilih siap di-checkout.'}
+                  </div>
                 </div>
               </div>
             </div>
