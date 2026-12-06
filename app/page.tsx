@@ -153,21 +153,23 @@ export default function HomePage() {
     }, 5000);
     return () => clearInterval(timer);
   }, [isPaused, currentSlide]);
+  
   const { isLoggedIn, beautyProfile } = useStore();
 
   const slide = HERO_SLIDES[currentSlide % HERO_SLIDES.length];
 
-  // Kalau beauty profile belum punya concerns, pakai bawaan ini
   const concerns =
     beautyProfile.concerns.length > 0
       ? beautyProfile.concerns
       : ['Acne', 'Acne marks / dark spots'];
 
+  // Aku tambahin 8 produk dummy biar bisa ngetes slider (2 halaman)
   const products = [
     { id: 'the-ordinary-niacinamide', brand: 'The Ordinary', name: 'Ordinary Niacinami...', price: 'Rp 92.000', volume: '30 mL', image: '/images/product-img.png', isHighlighted: true },
-    { id: 'the-ordinary-niacinamide', brand: 'The Ordinary', name: 'Ordinary Niacinami...', price: 'Rp 92.000', volume: '30 mL', image: '/images/product-img.png', isHighlighted: true },
+    { id: 'the-ordinary-niacinamide-2', brand: 'The Ordinary', name: 'Ordinary Niacinami...', price: 'Rp 92.000', volume: '30 mL', image: '/images/product-img.png', isHighlighted: true },
     { id: 'skintific-niacinamide-serum', brand: 'SKINTIFIC', name: '10% Niacinamide Serum', price: 'Rp117.000', volume: '20 mL', image: '/images/skintific-serum-new.png' },
     { id: 'make-over-two-way-cake', brand: 'Make Over', name: 'Perfect Cover Two...', price: 'Rp 87.000', volume: '12 gr', image: '/images/skintific-cleanser.png' },
+
     // Produk dummy tambahan biar slider bisa dites (halaman ke-2)
     { id: 'dummy-5', brand: 'Somethinc', name: 'Niacinamide + Moisture', price: 'Rp 99.000', volume: '20 mL', image: '/images/product-img.png' },
     { id: 'dummy-6', brand: 'Avoskin', name: 'Miraculous Retinol', price: 'Rp 120.000', volume: '30 mL', image: '/images/product-img.png' },
@@ -177,6 +179,7 @@ export default function HomePage() {
 
   // ─── LOGIKA CAROUSEL PRODUK ────────────────────────────────────────
   const totalRecPages = Math.ceil(products.length / PRODUCTS_PER_PAGE);
+
   // Bagi produk jadi halaman-halaman (4 produk per halaman) supaya bisa digeser dengan animasi
   const productPages = Array.from({ length: totalRecPages }, (_, p) =>
     products.slice(p * PRODUCTS_PER_PAGE, (p + 1) * PRODUCTS_PER_PAGE)
@@ -205,7 +208,7 @@ export default function HomePage() {
             }
           `}</style>
 
-          {/* Hero Banner (REVISI: fleksibel, tanpa posisi absolute untuk konten) */}
+          {/* Hero Banner */}
           <section
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
@@ -446,7 +449,7 @@ export default function HomePage() {
             </div>
           </section>
 
-          {/* Beauty Quiz Banner (REVISI: responsif, font mengecil + boleh wrap) */}
+          {/* Beauty Quiz Banner */}
           <section
             style={{
               marginTop: 30,
@@ -628,6 +631,7 @@ export default function HomePage() {
           </section>
 
           {/* Recommendation Section (CAROUSEL) */}
+
           <section
             style={{
               marginTop: 40,
@@ -765,7 +769,7 @@ export default function HomePage() {
             </div>
           </section>
 
-          {/* What's Trending Section (REVISI: fleksibel) */}
+          {/* What's Trending Section */}
           <section style={{ marginTop: 50, marginBottom: 60 }}>
             <div
               style={{
@@ -797,7 +801,6 @@ export default function HomePage() {
                 textDecoration: 'none',
               }}
             >
-              {/* Foto: menempel penuh di kanan, tepi kiri memudar */}
               <div
                 style={{
                   position: 'absolute',
