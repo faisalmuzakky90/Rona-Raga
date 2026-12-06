@@ -403,10 +403,12 @@ function QuizFormStep({
   quizType,
   onSubmit,
   errorMessage,
+  isSubmitting,
 }: {
   quizType: string;
   onSubmit: (answers: Record<string, string[]>) => void;
   errorMessage?: string;
+  isSubmitting: boolean;
 }) {
   // Skin type questions
   const [q1, setQ1] = useState<string[]>([]);
@@ -811,7 +813,7 @@ export default function QuizPage() {
                 </div>
               )}
               {step === 'form' && (
-                <QuizFormStep quizType={quizType} onSubmit={handleSubmit} errorMessage={errorMessage} />
+                <QuizFormStep quizType={quizType} onSubmit={handleSubmit} errorMessage={errorMessage} isSubmitting={isSubmitting} />
               )}
             </>
           )}
