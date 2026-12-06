@@ -572,7 +572,7 @@ export function LoadingOverlay({
             color: '#8c8484',
           }}
         >
-          Mohon tunggu sebentar, jangan tutup halaman ini.
+          Please wait a second, don't close this page.
         </div>
       </div>
     </div>
