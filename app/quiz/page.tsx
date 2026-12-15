@@ -7,11 +7,9 @@ import { StoreSidebar, StoreHeader } from '@/components/StoreShell';
 import { useStore } from '@/context/StoreContext';
 import { LoadingOverlay, Spinner, useStoredLogin, useToast, LoadingButton } from '@/app/_components/StoreUX';
 
-// Hook to check if user is logged in
-
 /* ============================================================
    Step 1: choose what you want to discover
-   3 buttons always aligned in one row (like image 4)
+   3 buttons always aligned in one row
    ============================================================ */
 function QuizStep1({ onSelect }: { onSelect: (choice: string) => void }) {
   const isLoggedIn = useStoredLogin();
@@ -59,7 +57,7 @@ function QuizStep1({ onSelect }: { onSelect: (choice: string) => void }) {
         What you want to discover ?
       </div>
 
-      {/* If not logged in, show message and disable options */}
+      {/* If not logged in, show message and login button */}
       {!isLoggedIn && (
         <div
           style={{
@@ -99,6 +97,7 @@ function QuizStep1({ onSelect }: { onSelect: (choice: string) => void }) {
           {options.map(o => (
             <button
               key={o.key}
+              type="button"
               onClick={() => onSelect(o.key)}
               className="rr-press"
               style={{
@@ -292,7 +291,7 @@ function QuizAuthLoading() {
 }
 
 /* ============================================================
-   Komponen kecil untuk form (supaya kode tidak berulang)
+   Komponen kecil untuk form
    ============================================================ */
 function QuestionHeader({ num, title, sub }: { num: string; title: string; sub: string }) {
   return (
@@ -340,6 +339,7 @@ function OptionButton({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       style={{
         height: 52,
@@ -411,19 +411,17 @@ function QuizFormStep({
   errorMessage?: string;
   isSubmitting: boolean;
 }) {
-  // Skin type questions
   const [q1, setQ1] = useState<string[]>([]);
   const [q2, setQ2] = useState('');
   const [q3, setQ3] = useState('');
   const [q4, setQ4] = useState('');
-  // Shade questions
   const [tone, setTone] = useState('');
   const [undertone, setUndertone] = useState('');
 
   const showSkin = quizType !== 'shades';
   const showShade = quizType !== 'skin-type';
   const totalQuestions = (showSkin ? 4 : 0) + (showShade ? 2 : 0);
-  const shadeStart = showSkin ? 5 : 1; // starting number for shade questions
+  const shadeStart = showSkin ? 5 : 1;
 
   const toggleQ1 = (val: string) => {
     if (q1.includes(val)) {
@@ -500,7 +498,6 @@ function QuizFormStep({
           {/* ===== Pertanyaan skin type ===== */}
           {showSkin && (
             <>
-              {/* Q1 */}
               <div style={{ marginBottom: 32 }}>
                 <QuestionHeader num="01" title="Which skin concerns would you most like to address?" sub="Select up to 3 of your top skin concerns." />
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginTop: 16 }}>
@@ -511,7 +508,6 @@ function QuizFormStep({
               </div>
               {divider}
 
-              {/* Q2 */}
               <div style={{ marginBottom: 32 }}>
                 <QuestionHeader num="02" title="How does your skin react to new skincare products?" sub="Also consider how it reacts to extreme weather. Choose one option." />
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, marginTop: 16 }}>
@@ -522,7 +518,6 @@ function QuizFormStep({
               </div>
               {divider}
 
-              {/* Q3 */}
               <div style={{ marginBottom: 32 }}>
                 <QuestionHeader num="03" title="Where do you spend most of your time during the day?" sub="This helps us understand your skin's environment. Choose one option." />
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginTop: 16 }}>
@@ -533,7 +528,6 @@ function QuizFormStep({
               </div>
               {divider}
 
-              {/* Q4 */}
               <div style={{ marginBottom: showShade ? 32 : 40 }}>
                 <QuestionHeader num="04" title="How does your skin feel by midday without any products?" sub="Choose one option." />
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, marginTop: 16 }}>
@@ -550,7 +544,6 @@ function QuizFormStep({
           {/* ===== Pertanyaan shades ===== */}
           {showShade && (
             <>
-              {/* Skin tone */}
               <div style={{ marginBottom: 32 }}>
                 <QuestionHeader
                   num={String(shadeStart).padStart(2, '0')}
@@ -565,7 +558,6 @@ function QuizFormStep({
               </div>
               {divider}
 
-              {/* Undertone */}
               <div style={{ marginBottom: 40 }}>
                 <QuestionHeader
                   num={String(shadeStart + 1).padStart(2, '0')}
@@ -630,35 +622,27 @@ function QuizFormStep({
             </div>
           </div>
 
-          <div
+          <LoadingButton
+            fullWidth
+            isLoading={isSubmitting}
+            onClick={() =>
+              onSubmit({
+                ...(showSkin && { concerns: q1, reaction: [q2], environment: [q3], feeling: [q4] }),
+                ...(showShade && { tone: [tone], undertone: [undertone] }),
+              })
+            }
+            disabled={!isComplete}
+            loadingText="Generating recommendations..."
             style={{
-              width: '100%',
               height: 56,
               backgroundColor: isComplete ? '#6d3b47' : '#c4a5ac',
               borderRadius: 8,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontFamily: "'Montserrat', sans-serif",
-              fontWeight: 600,
-              fontSize: 18,
-              color: '#fcfbfd',
+              fontSize: 17,
+              opacity: 1,
             }}
           >
-            <LoadingButton
-              isLoading={isSubmitting}
-              onClick={() =>
-                onSubmit({
-                  ...(showSkin && { concerns: q1, reaction: [q2], environment: [q3], feeling: [q4] }),
-                  ...(showShade && { tone: [tone], undertone: [undertone] }),
-                })
-              }
-              disabled={!isComplete}
-              loadingText="Menyusun rekomendasi..."
-            >
-              {isComplete ? 'Get My Recommendations →' : 'Complete all questions first'}
-            </LoadingButton>
-          </div>
+            {isComplete ? 'Get My Recommendations →' : 'Complete all questions to continue'}
+          </LoadingButton>
 
           <div
             aria-live="polite"
@@ -671,8 +655,8 @@ function QuizFormStep({
             }}
           >
             {isComplete
-              ? 'All questions answered. Click the button to see your recommendations.'
-              : 'Complete all questions first so this button can be clicked.'}
+              ? 'All questions answered. Click the button above to see your recommendations.'
+              : `Please answer the remaining ${totalQuestions - answeredCount} question${totalQuestions - answeredCount > 1 ? 's' : ''} to unlock your results.`}
           </div>
         </div>
       </div>
@@ -701,6 +685,13 @@ export default function QuizPage() {
     'Preparing the best product recommendations...',
   ];
 
+  // Reset state bersih setiap kali halaman quiz dibuka atau di-retake
+  useEffect(() => {
+    setIsSubmitting(false);
+    setSubmitStep(0);
+    setErrorMessage('');
+  }, []);
+
   useEffect(() => {
     if (!isSubmitting) return;
     const timer = window.setInterval(() => {
@@ -716,6 +707,8 @@ export default function QuizPage() {
       toast({ tone: 'error', title: 'Login required', message: 'Log in to your account first to start the Beauty Quiz.' });
       return;
     }
+    sessionStorage.removeItem('quizResults');
+    setIsSubmitting(false);
     setQuizType(type);
     setErrorMessage('');
     setStep('form');
@@ -732,12 +725,19 @@ export default function QuizPage() {
     setErrorMessage('');
     setSubmitStep(0);
     setIsSubmitting(true);
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+
     try {
       const response = await fetch('/api/quiz/recommendations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ quizType, answers }),
+        signal: controller.signal,
       });
+
+      clearTimeout(timeoutId);
 
       if (!response.ok) {
         throw new Error(`Failed to fetch recommendations (${response.status})`);
@@ -748,8 +748,6 @@ export default function QuizPage() {
         throw new Error('Invalid recommendation format');
       }
 
-      // Only update beauty profile if user answered skin questions
-      // (mode "Shades" has no concerns answers, so leave old profile as-is)
       if (answers.concerns) {
         updateBeautyProfile({
           concerns: answers.concerns,
@@ -767,9 +765,13 @@ export default function QuizPage() {
       });
       router.push('/quiz/results');
     } catch (error) {
+      clearTimeout(timeoutId);
       console.error('Error getting recommendations:', error);
       setIsSubmitting(false);
-      const message = 'Failed to prepare recommendations. Check your internet connection and try again.';
+      const isTimeout = error instanceof DOMException && error.name === 'AbortError';
+      const message = isTimeout
+        ? 'Request timed out (more than 15s). Please try again.'
+        : 'Failed to prepare recommendations. Check your internet connection or API configuration.';
       setErrorMessage(message);
       toast({ tone: 'error', title: 'Failed to load recommendations', message });
     }
@@ -782,7 +784,7 @@ export default function QuizPage() {
       <div style={{ marginLeft: 360, flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <StoreHeader />
 
-        {/* Overlay abu-abu latar kuis (seperti gambar 4) */}
+        {/* Overlay abu-abu latar kuis */}
         <div
           style={{
             position: 'fixed',

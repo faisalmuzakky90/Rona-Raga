@@ -38,20 +38,25 @@ export function LoadingButton({
   onClick,
   children,
   disabled = false,
-  loadingText = 'Memproses...',
+  loadingText = 'Processing...',
+  fullWidth = false,
+  style,
 }: {
   isLoading: boolean;
   onClick: () => void;
   children: ReactNode;
   disabled?: boolean;
   loadingText?: string;
+  fullWidth?: boolean;
+  style?: React.CSSProperties;
 }) {
   return (
     <button
+      type="button"
       disabled={isLoading || disabled}
-      onClick={isLoading ? undefined : onClick}
+      onClick={isLoading || disabled ? undefined : onClick}
       style={{
-        width: 200,
+        width: fullWidth ? '100%' : 200,
         height: 48,
         backgroundColor: '#6d3b47',
         border: 'none',
@@ -60,13 +65,18 @@ export function LoadingButton({
         fontFamily: "'Montserrat', sans-serif",
         fontSize: 16,
         fontWeight: 600,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        whiteSpace: 'nowrap',
         cursor: isLoading || disabled ? 'not-allowed' : 'pointer',
-        transition: 'opacity 0.2s, transform 0.2s',
-        opacity: isLoading || disabled ? 0.6 : 1,
+        transition: 'opacity 0.2s, transform 0.2s, background-color 0.2s',
+        opacity: isLoading || disabled ? 0.65 : 1,
+        ...style,
       }}
     >
       {isLoading ? (
-        <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+        <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
           <Spinner size={20} color="#fcfbfd" thickness={2} /> {loadingText}
         </span>
       ) : (
@@ -206,7 +216,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         duration,
       };
 
-      // Maksimal 4 notifikasi tampil sekaligus supaya layar tidak penuh.
       setToasts(prev => [...prev.slice(-3), item]);
 
       const timer = setTimeout(() => dismiss(id), duration);
@@ -331,7 +340,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => dismiss(item.id)}
-                aria-label="Tutup notifikasi"
+                aria-label="Close notification"
                 style={{
                   position: 'absolute',
                   top: 8,
@@ -477,7 +486,7 @@ export function LoadingOverlay({
             justifyContent: 'center',
           }}
         >
-          <Spinner size={40} color="#6d3b47" thickness={4} label="Memuat" />
+          <Spinner size={40} color="#6d3b47" thickness={4} label="Loading" />
         </div>
 
         <div
@@ -698,7 +707,7 @@ export function NavigationProgress() {
     <div
       className="rr-nav-progress"
       role="progressbar"
-      aria-label="Memuat halaman"
+      aria-label="Loading page"
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(progress)}
@@ -712,7 +721,7 @@ export function NavigationProgress() {
    PAGE LOADER (dipakai app/loading.tsx)
    ============================================================ */
 
-export function PageLoader({ label = 'Menyiapkan halaman...' }: { label?: string }) {
+export function PageLoader({ label = 'Preparing page...' }: { label?: string }) {
   return (
     <div
       style={{
