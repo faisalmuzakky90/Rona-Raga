@@ -96,10 +96,29 @@ export default function BestSellersPage() {
         <StoreHeader />
 
         <main style={{ marginTop: 151, padding: '36px 60px 80px 60px', flex: 1 }}>
-          {/* Matikan animasi geser untuk pengguna yang mengaktifkan "reduce motion" */}
+          {/* CSS Animasi Hover & Reduce Motion */}
           <style>{`
             @media (prefers-reduced-motion: reduce) {
               .slide-track { transition: none !important; }
+              .rr-card { transition: none !important; }
+              .rr-press { transition: none !important; }
+            }
+            .rr-card {
+              transition: transform 0.25s ease, box-shadow 0.25s ease;
+            }
+            .rr-card:hover {
+              transform: translateY(-6px);
+              box-shadow: 0 12px 26px rgba(109, 59, 71, 0.22);
+            }
+            .rr-press {
+              transition: transform 0.2s ease, box-shadow 0.2s ease;
+            }
+            .rr-press:hover {
+              transform: translateY(-3px);
+              box-shadow: 0 6px 14px rgba(109, 59, 71, 0.2);
+            }
+            .rr-press:active {
+              transform: translateY(-1px) scale(0.97);
             }
           `}</style>
 
@@ -118,30 +137,30 @@ export default function BestSellersPage() {
             <Image src="/images/bestseller-bg.png" alt="" fill style={{ objectFit: 'cover', opacity: 0.35, pointerEvents: 'none' }} />
 
             {/* #2 */}
-            <div style={{ position: 'relative', zIndex: 2, width: 240, backgroundColor: '#fcfbfd', borderRadius: 10, padding: '16px 14px 20px', boxShadow: '0 8px 24px rgba(0,0,0,0.2)' }}>
+            <div className="rr-card" style={{ position: 'relative', zIndex: 2, width: 240, backgroundColor: '#fcfbfd', borderRadius: 10, padding: '16px 14px 20px', boxShadow: '0 8px 24px rgba(0,0,0,0.2)' }}>
               <div style={{ position: 'absolute', top: 0, left: 14, width: 44, height: 52, backgroundColor: '#9b969a', color: '#fcfbfd', fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', borderBottomLeftRadius: 6, borderBottomRightRadius: 6, zIndex: 3 }}>2</div>
               <div style={{ position: 'relative', width: '100%', height: 200, marginBottom: 12 }}><Image src="/images/product-img.png" alt="The Ordinary" fill style={{ objectFit: 'contain' }} /></div>
               <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 18, color: '#1f181d' }}>The Ordinary</div>
               <div style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 14, color: '#1f181d', marginBottom: 14 }}>Ordinary Niacinamide 10...</div>
-              <Link href="/products/the-ordinary-niacinamide" style={{ display: 'block', textAlign: 'center', backgroundColor: '#e5dce2', color: '#1f181d', fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 16, padding: '8px 0', borderRadius: 6, textDecoration: 'none' }}>Check Details</Link>
+              <Link href="/products/the-ordinary-niacinamide" className="rr-press" style={{ display: 'block', textAlign: 'center', backgroundColor: '#e5dce2', color: '#1f181d', fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 16, padding: '8px 0', borderRadius: 6, textDecoration: 'none' }}>Check Details</Link>
             </div>
 
             {/* #1 */}
-            <div style={{ position: 'relative', zIndex: 2, width: 276, backgroundColor: '#fcfbfd', borderRadius: 10, padding: '20px 16px 24px', boxShadow: '0 12px 32px rgba(0,0,0,0.28)', border: '2px solid #e4be44' }}>
+            <div className="rr-card" style={{ position: 'relative', zIndex: 2, width: 276, backgroundColor: '#fcfbfd', borderRadius: 10, padding: '20px 16px 24px', boxShadow: '0 12px 32px rgba(0,0,0,0.28)', border: '2px solid #e4be44' }}>
               <div style={{ position: 'absolute', top: 0, left: 16, width: 50, height: 60, backgroundColor: '#e4be44', color: '#1f181d', fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', borderBottomLeftRadius: 6, borderBottomRightRadius: 6, zIndex: 3 }}>1</div>
               <div style={{ position: 'relative', width: '100%', height: 240, marginBottom: 12 }}><Image src="/images/product-img.png" alt="The Ordinary" fill style={{ objectFit: 'contain' }} /></div>
               <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 20, color: '#1f181d' }}>The Ordinary</div>
               <div style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 15, color: '#1f181d', marginBottom: 16 }}>Ordinary Niacinamide 10% + ...</div>
-              <Link href="/products/the-ordinary-niacinamide" style={{ display: 'block', textAlign: 'center', backgroundColor: '#e5dce2', color: '#1f181d', fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 18, padding: '10px 0', borderRadius: 6, textDecoration: 'none' }}>Check Details</Link>
+              <Link href="/products/the-ordinary-niacinamide" className="rr-press" style={{ display: 'block', textAlign: 'center', backgroundColor: '#e5dce2', color: '#1f181d', fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 18, padding: '10px 0', borderRadius: 6, textDecoration: 'none' }}>Check Details</Link>
             </div>
 
             {/* #3 */}
-            <div style={{ position: 'relative', zIndex: 2, width: 240, backgroundColor: '#fcfbfd', borderRadius: 10, padding: '16px 14px 20px', boxShadow: '0 8px 24px rgba(0,0,0,0.2)' }}>
+            <div className="rr-card" style={{ position: 'relative', zIndex: 2, width: 240, backgroundColor: '#fcfbfd', borderRadius: 10, padding: '16px 14px 20px', boxShadow: '0 8px 24px rgba(0,0,0,0.2)' }}>
               <div style={{ position: 'absolute', top: 0, left: 14, width: 44, height: 52, backgroundColor: '#9b7b6a', color: '#fcfbfd', fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', borderBottomLeftRadius: 6, borderBottomRightRadius: 6, zIndex: 3 }}>3</div>
               <div style={{ position: 'relative', width: '100%', height: 200, marginBottom: 12 }}><Image src="/images/product-img.png" alt="The Ordinary" fill style={{ objectFit: 'contain' }} /></div>
               <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 18, color: '#1f181d' }}>The Ordinary</div>
               <div style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 14, color: '#1f181d', marginBottom: 14 }}>Ordinary Niacinamide...</div>
-              <Link href="/products/the-ordinary-niacinamide" style={{ display: 'block', textAlign: 'center', backgroundColor: '#e5dce2', color: '#1f181d', fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 16, padding: '8px 0', borderRadius: 6, textDecoration: 'none' }}>Check Details</Link>
+              <Link href="/products/the-ordinary-niacinamide" className="rr-press" style={{ display: 'block', textAlign: 'center', backgroundColor: '#e5dce2', color: '#1f181d', fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 16, padding: '8px 0', borderRadius: 6, textDecoration: 'none' }}>Check Details</Link>
             </div>
           </section>
 
@@ -167,7 +186,7 @@ export default function BestSellersPage() {
                   {makeupPages.map((pageProducts, pageIdx) => (
                     <div key={pageIdx} style={{ flex: '0 0 100%', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 28 }}>
                       {pageProducts.map((product, i) => (
-                        <Link key={`${product.id}-${i}`} href={product.link} style={{ backgroundColor: '#fcfbfd', borderRadius: 10, padding: 12, textDecoration: 'none', display: 'block' }}>
+                        <Link key={`${product.id}-${i}`} href={product.link} className="rr-card" style={{ backgroundColor: '#fcfbfd', borderRadius: 10, padding: 12, textDecoration: 'none', display: 'block', boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}>
                           <div style={{ position: 'relative', width: '100%', height: 220, marginBottom: 12 }}>
                             <Image src={product.image} alt={product.brand} fill style={{ objectFit: 'contain' }} />
                           </div>
@@ -195,7 +214,7 @@ export default function BestSellersPage() {
             </div>
 
             <div style={{ textAlign: 'center', marginTop: 28 }}>
-              <Link href="/categories/makeup" style={{ display: 'inline-block', backgroundColor: '#e4be44', color: '#1f181d', fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 20, padding: '10px 32px', textDecoration: 'none' }}>See All</Link>
+              <Link href="/categories/makeup" className="rr-press" style={{ display: 'inline-block', backgroundColor: '#e4be44', color: '#1f181d', fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 20, padding: '10px 32px', textDecoration: 'none' }}>See All</Link>
             </div>
           </section>
 
@@ -221,7 +240,7 @@ export default function BestSellersPage() {
                   {skincarePages.map((pageProducts, pageIdx) => (
                     <div key={pageIdx} style={{ flex: '0 0 100%', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 28 }}>
                       {pageProducts.map((product, i) => (
-                        <Link key={`${product.id}-${i}`} href={product.link} style={{ backgroundColor: '#fcfbfd', borderRadius: 10, padding: 12, textDecoration: 'none', display: 'block' }}>
+                        <Link key={`${product.id}-${i}`} href={product.link} className="rr-card" style={{ backgroundColor: '#fcfbfd', borderRadius: 10, padding: 12, textDecoration: 'none', display: 'block', boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}>
                           <div style={{ position: 'relative', width: '100%', height: 220, marginBottom: 12 }}>
                             <Image src={product.image} alt={product.brand} fill style={{ objectFit: 'contain' }} />
                           </div>
@@ -249,7 +268,7 @@ export default function BestSellersPage() {
             </div>
 
             <div style={{ textAlign: 'center', marginTop: 28 }}>
-              <Link href="/categories/skincare" style={{ display: 'inline-block', backgroundColor: '#e4be44', color: '#1f181d', fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 20, padding: '10px 32px', textDecoration: 'none' }}>See All</Link>
+              <Link href="/categories/skincare" className="rr-press" style={{ display: 'inline-block', backgroundColor: '#e4be44', color: '#1f181d', fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 20, padding: '10px 32px', textDecoration: 'none' }}>See All</Link>
             </div>
           </section>
 
@@ -278,7 +297,7 @@ export default function BestSellersPage() {
                         // Index global (bukan per halaman) supaya "Added!" hanya muncul di kartu yang diklik
                         const globalIdx = pageIdx * ITEMS_REVIEWS + i;
                         return (
-                          <div key={`${product.id}-${i}`} style={{ backgroundColor: '#fcfbfd', borderRadius: 10, padding: 20, display: 'flex', flexDirection: 'column' }}>
+                          <div key={`${product.id}-${i}`} className="rr-card" style={{ backgroundColor: '#fcfbfd', borderRadius: 10, padding: 20, display: 'flex', flexDirection: 'column', boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}>
                             <Link href={product.link} style={{ position: 'relative', height: 220, marginBottom: 14, display: 'block' }}>
                               <Image src={product.image} alt={product.brand} fill style={{ objectFit: 'contain' }} />
                             </Link>
@@ -294,6 +313,7 @@ export default function BestSellersPage() {
                             </p>
                             <button
                               onClick={() => handleAdd(globalIdx)}
+                              className="rr-press"
                               style={{ width: '100%', height: 44, backgroundColor: '#e4be44', border: 'none', borderRadius: 6, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 16, color: '#1f181d' }}
                             >
                               <Image src="/images/icon-cart-add.svg" alt="" width={20} height={20} />
