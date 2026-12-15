@@ -71,9 +71,9 @@ function QuizStep1({ onSelect }: { onSelect: (choice: string) => void }) {
           }}
         >
           <p>Please log in first to take the quiz.</p>
-          <LoadingButton
-            isLoading={false}
-            onClick={() => window.location.href = '/login'}
+          <button
+            type="button"
+            onClick={() => (window.location.href = '/login')}
             style={{
               marginTop: 16,
               width: 180,
@@ -85,10 +85,11 @@ function QuizStep1({ onSelect }: { onSelect: (choice: string) => void }) {
               fontFamily: "'Montserrat', sans-serif",
               fontSize: 16,
               fontWeight: 600,
+              cursor: 'pointer',
             }}
           >
             Log In Now
-          </LoadingButton>
+          </button>
         </div>
       )}
 
@@ -629,30 +630,35 @@ function QuizFormStep({
             </div>
           </div>
 
-          <LoadingButton
-  isLoading={isSubmitting}
-  onClick={() =>
-    onSubmit({
-      ...(showSkin && { concerns: q1, reaction: [q2], environment: [q3], feeling: [q4] }),
-      ...(showShade && { tone: [tone], undertone: [undertone] }),
-    })
-  }
-  disabled={!isComplete}
-  loadingText="Menyusun rekomendasi..."
-  style={{
-    width: '100%',
-    height: 56,
-    backgroundColor: isComplete ? '#6d3b47' : '#c4a5ac',
-    border: 'none',
-    borderRadius: 8,
-    fontFamily: "'Montserrat', sans-serif",
-    fontWeight: 600,
-    fontSize: 18,
-    color: '#fcfbfd',
-  }}
->
-  {isComplete ? 'Get My Recommendations →' : 'Complete all questions first'}
-</LoadingButton>
+          <div
+            style={{
+              width: '100%',
+              height: 56,
+              backgroundColor: isComplete ? '#6d3b47' : '#c4a5ac',
+              borderRadius: 8,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontFamily: "'Montserrat', sans-serif",
+              fontWeight: 600,
+              fontSize: 18,
+              color: '#fcfbfd',
+            }}
+          >
+            <LoadingButton
+              isLoading={isSubmitting}
+              onClick={() =>
+                onSubmit({
+                  ...(showSkin && { concerns: q1, reaction: [q2], environment: [q3], feeling: [q4] }),
+                  ...(showShade && { tone: [tone], undertone: [undertone] }),
+                })
+              }
+              disabled={!isComplete}
+              loadingText="Menyusun rekomendasi..."
+            >
+              {isComplete ? 'Get My Recommendations →' : 'Complete all questions first'}
+            </LoadingButton>
+          </div>
 
           <div
             aria-live="polite"

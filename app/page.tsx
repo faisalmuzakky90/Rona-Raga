@@ -520,7 +520,7 @@ export default function HomePage() {
             }}
           >
             <div style={{ position: 'relative', width: 160, height: 118, flexShrink: 0 }}>
-              <Image src="/images/makeover-twc-baru.png" alt="Makeup" fill sizes="160px" style={{ objectFit: 'contain' }} />
+              <Image src="/images/Tangan.png" alt="Makeup" fill sizes="160px" style={{ objectFit: 'contain' }} />
             </div>
 
             <div style={{ flex: '1 1 320px', minWidth: 0 }}>
