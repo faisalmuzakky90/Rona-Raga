@@ -63,15 +63,10 @@ export function LoadingButton({
         cursor: isLoading || disabled ? 'not-allowed' : 'pointer',
         transition: 'opacity 0.2s, transform 0.2s',
         opacity: isLoading || disabled ? 0.6 : 1,
-        ...(isLoading && {
-          '&:disabled': {
-            cursor: 'not-allowed',
-          },
-        }),
       }}
     >
       {isLoading ? (
-        <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
           <Spinner size={20} color="#fcfbfd" thickness={2} /> {loadingText}
         </span>
       ) : (
@@ -572,7 +567,7 @@ export function LoadingOverlay({
             color: '#8c8484',
           }}
         >
-          Please wait a second, don't close this page.
+          Please wait a second, don&apos;t close this page.
         </div>
       </div>
     </div>
@@ -580,7 +575,7 @@ export function LoadingOverlay({
 }
 
 /* ============================================================
-   NAVIGATION PROGRESS BAR
+   NAVIGATION PROGRESS BAR (ADAPTIF JARINGAN USER)
    Muncul di atas saat user berpindah halaman.
    ============================================================ */
 
@@ -589,11 +584,16 @@ export function NavigationProgress() {
   const [active, setActive] = useState(false);
   const [progress, setProgress] = useState(0);
   const activeRef = useRef(false);
+  const delayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const hideRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const failsafeRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearTimers = useCallback(() => {
+    if (delayRef.current) {
+      clearTimeout(delayRef.current);
+      delayRef.current = null;
+    }
     if (tickRef.current) {
       clearInterval(tickRef.current);
       tickRef.current = null;
@@ -609,36 +609,54 @@ export function NavigationProgress() {
   }, []);
 
   const finish = useCallback(() => {
+    clearTimers();
     if (!activeRef.current) {
       setActive(false);
       setProgress(0);
       return;
     }
     activeRef.current = false;
-    clearTimers();
     setProgress(100);
     hideRef.current = setTimeout(() => {
       setActive(false);
       setProgress(0);
-    }, 320);
+    }, 150);
   }, [clearTimers]);
 
   const start = useCallback(() => {
-    if (activeRef.current) return;
-    activeRef.current = true;
-    setActive(true);
-    setProgress(8);
-    tickRef.current = setInterval(() => {
-      setProgress(prev => (prev >= 90 ? prev : prev + Math.max(1, (92 - prev) / 9)));
-    }, 180);
-    // Jaring pengaman: kalau navigasi tidak selesai (query-only, dsb),
-    // progress bar tidak boleh menggantung selamanya.
-    failsafeRef.current = setTimeout(() => finish(), 5000);
+    if (activeRef.current || delayRef.current) return;
+
+    const conn = (navigator as Navigator & {
+      connection?: { effectiveType?: string; saveData?: boolean };
+    }).connection;
+    const isSlowNetwork =
+      conn?.saveData ||
+      conn?.effectiveType === '2g' ||
+      conn?.effectiveType === 'slow-2g' ||
+      conn?.effectiveType === '3g';
+
+    const tickInterval = isSlowNetwork ? 160 : 60;
+    const stepDivider = isSlowNetwork ? 7 : 3.5;
+    const failsafeTimeout = isSlowNetwork ? 6000 : 2200;
+
+    delayRef.current = setTimeout(() => {
+      delayRef.current = null;
+      activeRef.current = true;
+      setActive(true);
+      setProgress(isSlowNetwork ? 15 : 30);
+
+      tickRef.current = setInterval(() => {
+        setProgress(prev =>
+          prev >= 92 ? prev : prev + Math.max(2, (95 - prev) / stepDivider)
+        );
+      }, tickInterval);
+
+      failsafeRef.current = setTimeout(() => finish(), failsafeTimeout);
+    }, 120);
   }, [finish]);
 
   useEffect(() => {
     finish();
-    // pathname berubah = navigasi selesai
   }, [pathname, finish]);
 
   useEffect(() => {
@@ -685,7 +703,7 @@ export function NavigationProgress() {
       aria-valuemax={100}
       aria-valuenow={Math.round(progress)}
     >
-      <div style={{ width: `${progress}%`, height: '100%' }} />
+      <div style={{ width: `${progress}%`, height: '100%', transition: 'width 0.14s ease-out' }} />
     </div>
   );
 }
