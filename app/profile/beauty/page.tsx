@@ -15,7 +15,6 @@ export default function BeautyProfilePage() {
   const skin = beautyProfile.skinTypeResult;
   const shade = beautyProfile.shadeResult;
 
-  /* Ambil tanggal update terbaru dari hasil yang ada */
   const latestUpdatedAt =
     [skin?.updatedAt, shade?.updatedAt]
       .filter(Boolean)
@@ -42,7 +41,7 @@ export default function BeautyProfilePage() {
             A snapshot of your skincare needs and shade match, based on your latest quizzes.
           </p>
 
-          {/* ===== EMPTY STATE: belum pernah quiz sama sekali ===== */}
+          {/* ===== EMPTY STATE ===== */}
           {!hasAny && (
             <div
               style={{
@@ -98,7 +97,7 @@ export default function BeautyProfilePage() {
             </div>
           )}
 
-          {/* ===== HERO CARD: hanya jika sudah ada minimal satu hasil ===== */}
+          {/* ===== HERO CARD ===== */}
           {hasAny && (
             <div
               style={{
@@ -152,7 +151,15 @@ export default function BeautyProfilePage() {
           {/* ===== SECTION: SKIN TYPE ===== */}
           {hasSkin && skin && (
             <section style={{ marginBottom: 40 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  marginBottom: 18,
+                  flexWrap: 'wrap',
+                }}
+              >
                 <h3 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 30, margin: 0 }}>
                   Skin type profile
                 </h3>
@@ -168,6 +175,23 @@ export default function BeautyProfilePage() {
                 >
                   {skin.skinType}
                 </span>
+                <Link
+                  href="/quiz?type=skin-type"
+                  style={{
+                    marginLeft: 'auto',
+                    backgroundColor: 'transparent',
+                    color: '#6d3b47',
+                    border: '1px solid #d9ccd3',
+                    borderRadius: 8,
+                    padding: '8px 18px',
+                    fontWeight: 600,
+                    fontSize: 14,
+                    textDecoration: 'none',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Retake skin type quiz
+                </Link>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, marginBottom: 24 }}>
@@ -249,7 +273,15 @@ export default function BeautyProfilePage() {
           {/* ===== SECTION: SHADE ===== */}
           {hasShade && shade && (
             <section style={{ marginBottom: 40 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  marginBottom: 18,
+                  flexWrap: 'wrap',
+                }}
+              >
                 <h3 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 30, margin: 0 }}>
                   Shade profile
                 </h3>
@@ -265,6 +297,23 @@ export default function BeautyProfilePage() {
                 >
                   {shade.tone} · {shade.undertone}
                 </span>
+                <Link
+                  href="/quiz?type=shades"
+                  style={{
+                    marginLeft: 'auto',
+                    backgroundColor: 'transparent',
+                    color: '#6d3b47',
+                    border: '1px solid #d9ccd3',
+                    borderRadius: 8,
+                    padding: '8px 18px',
+                    fontWeight: 600,
+                    fontSize: 14,
+                    textDecoration: 'none',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Retake shade quiz
+                </Link>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, marginBottom: 24 }}>
@@ -306,7 +355,7 @@ export default function BeautyProfilePage() {
             </section>
           )}
 
-          {/* ===== Tombol untuk melengkapi quiz yang belum ===== */}
+          {/* ===== Partial state banner ===== */}
           {hasAny && !(hasSkin && hasShade) && (
             <div
               style={{
@@ -327,7 +376,7 @@ export default function BeautyProfilePage() {
                   : 'You haven\u2019t taken the skin type quiz yet.'}
               </div>
               <Link
-                href="/quiz"
+                href={hasSkin && !hasShade ? '/quiz?type=shades' : '/quiz?type=skin-type'}
                 style={{
                   display: 'inline-block',
                   backgroundColor: '#6d3b47',
@@ -344,7 +393,7 @@ export default function BeautyProfilePage() {
             </div>
           )}
 
-          {/* ===== Everyday care guidance (hanya jika ada minimal satu hasil) ===== */}
+          {/* ===== Everyday care guidance ===== */}
           {hasAny && (
             <>
               <div style={{ backgroundColor: '#f4eff3', borderRadius: 12, padding: '24px 28px', marginBottom: 20 }}>

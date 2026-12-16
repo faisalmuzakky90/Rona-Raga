@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { StoreSidebar, StoreHeader } from '@/components/StoreShell';
 import { useStore } from '@/context/StoreContext';
 import { LoadingOverlay, Spinner, useStoredLogin, useToast, LoadingButton } from '@/app/_components/StoreUX';
@@ -393,24 +393,35 @@ function OptionButton({
 
 /* ============================================================
    Step 2: question form
+   Props baru: initialAnswers (pre-fill saat retake)
    ============================================================ */
 function QuizFormStep({
   quizType,
   onSubmit,
+  onBack,
   errorMessage,
   isSubmitting,
+  initialAnswers,
 }: {
   quizType: string;
   onSubmit: (answers: Record<string, string[]>) => void;
+  onBack: () => void;
   errorMessage?: string;
   isSubmitting: boolean;
+  initialAnswers?: {
+    concerns?: string[];
+    sensitivity?: string;
+    environment?: string;
+    tone?: string;
+    undertone?: string;
+  };
 }) {
-  const [q1, setQ1] = useState<string[]>([]);
-  const [q2, setQ2] = useState('');
-  const [q3, setQ3] = useState('');
-  const [q4, setQ4] = useState('');
-  const [tone, setTone] = useState('');
-  const [undertone, setUndertone] = useState('');
+  const [q1, setQ1] = useState<string[]>(initialAnswers?.concerns ?? []);
+  const [q2, setQ2] = useState(initialAnswers?.sensitivity ?? '');
+  const [q3, setQ3] = useState(initialAnswers?.environment ?? '');
+  const [q4, setQ4] = useState(''); // feeling tidak tersimpan di SkinTypeResult
+  const [tone, setTone] = useState(initialAnswers?.tone ?? '');
+  const [undertone, setUndertone] = useState(initialAnswers?.undertone ?? '');
 
   const showSkin = quizType !== 'shades';
   const showShade = quizType !== 'skin-type';
@@ -467,6 +478,28 @@ function QuizFormStep({
     <div className="rr-fade-up" style={{ backgroundColor: '#e5dce2', borderRadius: 10, maxHeight: 853, overflow: 'auto' }}>
       <div style={{ backgroundColor: '#e5dce2', borderRadius: 10, padding: '43px 80px 60px' }}>
         <div style={{ marginBottom: 24 }}>
+          {/* Tombol back ke pilih kuis */}
+          <button
+            type="button"
+            onClick={onBack}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              marginBottom: 16,
+              cursor: 'pointer',
+              fontFamily: "'Montserrat', sans-serif",
+              fontWeight: 600,
+              fontSize: 14,
+              color: '#6d3b47',
+            }}
+          >
+            ← Back to quiz options
+          </button>
+
           <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 14, color: '#6d3b47', marginBottom: 8 }}>
             {showSkin ? 'Skincare Personalization' : 'Shade Personalization'}
           </div>
@@ -657,9 +690,12 @@ function QuizFormStep({
 /* ============================================================
    Halaman Quiz
    ============================================================ */
+const VALID_QUIZ_TYPES = ['skin-type', 'shades', 'shades-and-skin-type'];
+
 export default function QuizPage() {
   const router = useRouter();
-  const { isLoggedIn, updateBeautyProfile } = useStore();
+  const searchParams = useSearchParams();
+  const { isLoggedIn, beautyProfile, updateBeautyProfile } = useStore();
   const { toast } = useToast();
   const storedLogin = useStoredLogin();
   const authChecked = storedLogin !== null;
@@ -669,11 +705,25 @@ export default function QuizPage() {
   const [quizType, setQuizType] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
 
+  const authed = isLoggedIn || storedLogin === true;
+
   const overlaySteps = [
     'Analyzing your answers and skin type...',
     'Matching active ingredients to your skin needs...',
     'Preparing the best product recommendations...',
   ];
+
+  /* Baca ?type= saat mount. Jika valid → langsung ke form + set quizType.
+     Hanya dilakukan setelah auth check supaya tidak balapan. */
+  useEffect(() => {
+    if (!authChecked) return;
+    const typeParam = searchParams.get('type');
+    if (typeParam && VALID_QUIZ_TYPES.includes(typeParam)) {
+      setQuizType(typeParam);
+      setStep('form');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authChecked]);
 
   useEffect(() => {
     setIsSubmitting(false);
@@ -689,7 +739,29 @@ export default function QuizPage() {
     return () => window.clearInterval(timer);
   }, [isSubmitting, overlaySteps.length]);
 
-  const authed = isLoggedIn || storedLogin === true;
+  /* Pre-fill: bangun objek initialAnswers dari beautyProfile berdasarkan quizType */
+  const initialAnswers = useMemo(() => {
+    const skin = beautyProfile.skinTypeResult;
+    const shade = beautyProfile.shadeResult;
+    const showSkin = quizType !== 'shades';
+    const showShade = quizType !== 'skin-type';
+
+    return {
+      ...(showSkin && skin
+        ? {
+            concerns: skin.concerns,
+            sensitivity: skin.sensitivity,
+            environment: skin.environment,
+          }
+        : {}),
+      ...(showShade && shade
+        ? {
+            tone: shade.tone,
+            undertone: shade.undertone,
+          }
+        : {}),
+    };
+  }, [beautyProfile, quizType]);
 
   const handleSelectType = (type: string) => {
     if (!authed) {
@@ -701,6 +773,14 @@ export default function QuizPage() {
     setQuizType(type);
     setErrorMessage('');
     setStep('form');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBackToOptions = () => {
+    setStep('intro');
+    setQuizType('');
+    setErrorMessage('');
+    router.replace('/quiz');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -743,7 +823,6 @@ export default function QuizPage() {
         year: 'numeric',
       });
 
-      /* === SIMPAN HASIL SKIN TYPE (jika user menjawab pertanyaan skin) === */
       if (answers.concerns) {
         const skinResult = {
           concerns: answers.concerns,
@@ -753,18 +832,15 @@ export default function QuizPage() {
           updatedAt: now,
         };
         updateBeautyProfile({
-          /* Field lama — tetap diisi untuk kompatibilitas */
           concerns: skinResult.concerns,
           sensitivity: skinResult.sensitivity,
           environment: skinResult.environment,
           skinType: skinResult.skinType,
-          /* Field baru */
           hasCompletedSkinTypeQuiz: true,
           skinTypeResult: skinResult,
         });
       }
 
-      /* === SIMPAN HASIL SHADE (jika user menjawab pertanyaan shade) === */
       if (answers.tone || answers.undertone) {
         const shadeResult = {
           tone: answers.tone?.[0] || 'Not specified',
@@ -777,7 +853,8 @@ export default function QuizPage() {
         });
       }
 
-      sessionStorage.setItem('quizResults', JSON.stringify(data));
+      /* Simpan quizType ke quizResults agar halaman results tahu tipe kuis */
+      sessionStorage.setItem('quizResults', JSON.stringify({ ...data, quizType }));
       toast({
         tone: 'success',
         title: 'Recommendations ready!',
@@ -840,7 +917,14 @@ export default function QuizPage() {
                 </div>
               )}
               {step === 'form' && (
-                <QuizFormStep quizType={quizType} onSubmit={handleSubmit} errorMessage={errorMessage} isSubmitting={isSubmitting} />
+                <QuizFormStep
+                  quizType={quizType}
+                  onSubmit={handleSubmit}
+                  onBack={handleBackToOptions}
+                  errorMessage={errorMessage}
+                  isSubmitting={isSubmitting}
+                  initialAnswers={initialAnswers}
+                />
               )}
             </>
           )}

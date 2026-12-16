@@ -20,9 +20,9 @@ interface QuizResults {
   analysis: string;
   recommendations: Recommendation[];
   tips: string[];
+  quizType?: string;
 }
 
-/* Kerangka halaman: sidebar + header + footer yang sama dengan halaman lain */
 function PageShell({ children, centered = false }: { children: React.ReactNode; centered?: boolean }) {
   return (
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#fcfbfd' }}>
@@ -56,17 +56,12 @@ function getProductImage(rec: Recommendation) {
   return '/images/product-img.png';
 }
 
-// Ubah di sini kalau rute halaman produk kamu beda
 const PRODUCT_BASE_PATH = '/products';
 
-// Daftar produk di katalog: semua kata kunci harus ada di brand + nama rekomendasi
-// Urutkan dari yang paling spesifik ke yang paling umum
 const PRODUCT_SLUGS: { keywords: string[]; slug: string }[] = [
   { keywords: ['skintific', 'niacinamide'], slug: '10-niacinamide-serum' },
   { keywords: ['ordinary', 'niacinamide'], slug: 'the-ordinary-niacinamide' },
   { keywords: ['illiyoon', 'ceramide'], slug: 'illiyoon-ceramide-lotion' },
-  // Tambah produk lain di sini, contoh:
-  // { keywords: ['skintific', 'gel'], slug: 'skintific-gel' },
 ];
 
 function getProductHref(rec: Recommendation) {
@@ -75,7 +70,6 @@ function getProductHref(rec: Recommendation) {
   const match = PRODUCT_SLUGS.find(p => p.keywords.every(k => text.includes(k)));
   if (match) return `${PRODUCT_BASE_PATH}/${match.slug}`;
 
-  // Cadangan kalau produk belum ada di daftar: bikin slug dari nama
   const slug = rec.name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -178,6 +172,8 @@ export default function QuizResultsPage() {
       </PageShell>
     );
   }
+
+  const retakeHref = results.quizType ? `/quiz?type=${results.quizType}` : '/quiz';
 
   return (
     <PageShell>
@@ -300,9 +296,9 @@ export default function QuizResultsPage() {
       )}
 
       {/* Actions */}
-      <div style={{ display: 'flex', gap: 16 }}>
+      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
         <Link
-          href="/quiz"
+          href={retakeHref}
           style={{
             backgroundColor: '#6d3b47',
             color: '#fcfbfd',
@@ -316,6 +312,23 @@ export default function QuizResultsPage() {
           }}
         >
           Retake Quiz
+        </Link>
+        <Link
+          href="/quiz"
+          style={{
+            backgroundColor: 'transparent',
+            color: '#6d3b47',
+            padding: '16px 32px',
+            textDecoration: 'none',
+            fontFamily: "'Montserrat', sans-serif",
+            fontWeight: 600,
+            fontSize: 16,
+            borderRadius: 8,
+            border: '2px solid #6d3b47',
+            display: 'inline-block',
+          }}
+        >
+          Take another quiz
         </Link>
         <Link
           href="/"
