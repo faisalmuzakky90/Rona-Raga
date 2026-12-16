@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
 import { useStore, CartItem } from '@/context/StoreContext';
 import { formatRupiah } from '@/lib/products';
+import { Spinner, useStoredLogin } from '@/app/_components/StoreUX';
 
 type CheckoutStep = 'delivery' | 'payment' | 'awaiting' | 'success';
 
@@ -33,7 +35,6 @@ const formatDate = (d: Date) =>
 const formatTime = (d: Date) =>
   d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TZ });
 
-// "25–27 November 2026" (kalau beda bulan: "29 November 2026 – 1 December 2026")
 const formatDateRange = (a: Date, b: Date) => {
   const monthYear = (d: Date) =>
     d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: TZ });
@@ -45,7 +46,6 @@ const formatDateRange = (a: Date, b: Date) => {
   return `${formatDate(a)} – ${formatDate(b)}`;
 };
 
-// "RR-261130-482"
 const makeOrderNumber = (d: Date) => {
   const [dd, mm, yy] = d
     .toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: TZ })
@@ -54,8 +54,6 @@ const makeOrderNumber = (d: Date) => {
   return `RR-${yy}${mm}${dd}-${rand}`;
 };
 
-/* Salinan pesanan: dibuat saat klik "Place demo order",
-   supaya halaman konfirmasi tidak kehilangan data setelah keranjang dikosongkan */
 interface PlacedOrder {
   orderNumber: string;
   placedDate: string;
@@ -69,11 +67,26 @@ interface PlacedOrder {
 }
 
 export default function CheckoutPage() {
-  const { cart, user, clearSelectedItems, removeItem } = useStore();
+  const router = useRouter();
+  const { cart, user, clearSelectedItems, removeItem, isLoggedIn } = useStore();
+  const storedLogin = useStoredLogin();
   const [step, setStep] = useState<CheckoutStep>('delivery');
   const [selectedPaymentId, setSelectedPaymentId] = useState('bca');
   const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
   const selectedPayment = PAYMENT_METHODS.find(p => p.id === selectedPaymentId) || PAYMENT_METHODS[0];
+
+  /* ===== Guard login =====
+     - `authChecked`: false saat server render / belum hydrate (storedLogin === null)
+     - `authed`: true jika context atau localStorage menyatakan sudah login
+     - Jika sudah dicek tapi belum login → redirect ke /login?redirect=/checkout */
+  const authChecked = storedLogin !== null;
+  const authed = isLoggedIn || storedLogin === true;
+
+  useEffect(() => {
+    if (authChecked && !authed) {
+      router.replace('/login?redirect=%2Fcheckout');
+    }
+  }, [authChecked, authed, router]);
 
   /* ===== Data keranjang (live) ===== */
   const selectedItems = cart.filter(c => c.selected);
@@ -84,9 +97,6 @@ export default function CheckoutPage() {
   const liveShipping = orderItems.length > 0 ? SHIPPING_FEE : 0;
   const liveTotal = liveSubtotal + liveShipping;
 
-  /* ===== Data yang ditampilkan =====
-     Setelah pesanan dibuat (awaiting & success), pakai salinan pesanan,
-     bukan keranjang, karena keranjang sudah dikosongkan */
   const lockedOrder = step === 'awaiting' || step === 'success' ? placedOrder : null;
   const locked = lockedOrder !== null;
   const displayItems = lockedOrder ? lockedOrder.items : orderItems;
@@ -97,9 +107,6 @@ export default function CheckoutPage() {
 
   const isEmpty = !locked && orderItems.length === 0;
 
-  // Perkiraan tiba (sebelum pesanan dibuat dihitung dari hari ini).
-  // Tanggal diambil di useEffect, bukan saat render, supaya tidak memicu
-  // error "unstable value new Date()" di Next.js.
   const [today, setToday] = useState<Date | null>(null);
   useEffect(() => {
     setToday(new Date());
@@ -127,7 +134,6 @@ export default function CheckoutPage() {
   };
 
   const handleSimulateSuccess = () => {
-    // Hapus item yang dibeli dari keranjang
     if (selectedItems.length > 0) {
       clearSelectedItems();
     } else {
@@ -169,6 +175,43 @@ export default function CheckoutPage() {
       ))}
     </div>
   );
+
+  /* ===== Render loading / redirect state =====
+     - Belum dicek (server): tampilkan spinner
+     - Sudah dicek & belum login: tampilkan spinner sambil menunggu redirect */
+  if (!authChecked || !authed) {
+    return (
+      <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#fcfbfd' }}>
+        <StoreSidebar activePage="home" />
+
+        <div style={{ marginLeft: 360, flex: 1, display: 'flex', flexDirection: 'column' }}>
+          <StoreHeader placeholder="Search beauty products" />
+
+          <main
+            style={{
+              marginTop: 151,
+              padding: '36px 60px 80px 60px',
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+              <Spinner size={42} label="Checking login status" />
+              <span style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 15, color: '#665b63' }}>
+                {authChecked && !authed
+                  ? 'Redirecting to login...'
+                  : 'Checking login status...'}
+              </span>
+            </div>
+          </main>
+
+          <StoreFooter />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#fcfbfd' }}>

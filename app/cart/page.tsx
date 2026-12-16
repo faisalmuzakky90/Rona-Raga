@@ -7,11 +7,12 @@ import { useRouter } from 'next/navigation';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
 import { useStore } from '@/context/StoreContext';
 import { formatRupiah } from '@/lib/products';
-import { useToast } from '@/app/_components/StoreUX';
+import { useStoredLogin, useToast } from '@/app/_components/StoreUX';
 
 export default function CartPage() {
   const router = useRouter();
-  const { cart, updateQty, removeItem, toggleSelect, toggleSelectAll } = useStore();
+  const { cart, updateQty, removeItem, toggleSelect, toggleSelectAll, isLoggedIn } = useStore();
+  const storedLogin = useStoredLogin();
   const { toast } = useToast();
   const [voucherApplied, setVoucherApplied] = useState(false);
 
@@ -21,6 +22,26 @@ export default function CartPage() {
   const discountAmount = voucherApplied && rawSubtotal > 0 ? 20000 : 0;
   const subtotal = Math.max(0, rawSubtotal - discountAmount);
   const selectedQty = selectedItems.reduce((sum, item) => sum + item.qty, 0);
+
+  /* Gabungkan status login dari context & localStorage agar konsisten
+     dengan halaman lain (quiz/page.tsx memakai pola yang sama). */
+  const authed = isLoggedIn || storedLogin === true;
+
+  const handleCheckout = () => {
+    if (selectedQty === 0) return;
+
+    if (!authed) {
+      toast({
+        tone: 'error',
+        title: 'Login required',
+        message: 'Please log in first to continue to checkout.',
+      });
+      router.push('/login?redirect=%2Fcart');
+      return;
+    }
+
+    router.push('/checkout');
+  };
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#fcfbfd' }}>
@@ -322,7 +343,7 @@ export default function CartPage() {
                   </div>
                   <button
                     disabled={selectedQty === 0}
-                    onClick={() => router.push('/checkout')}
+                    onClick={handleCheckout}
                     className="rr-press"
                     title={selectedQty === 0 ? 'Pilih minimal satu produk terlebih dahulu' : 'Lanjut ke checkout'}
                     style={{
