@@ -163,7 +163,7 @@ export default function MyProfilePage() {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <Link
-                  href="/beauty/quiz"
+                  href="/quiz"
                   style={{
                     display: 'block',
                     textAlign: 'center',

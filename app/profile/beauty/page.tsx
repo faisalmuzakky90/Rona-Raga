@@ -81,7 +81,7 @@ export default function BeautyProfilePage() {
                 Your results will be saved here so you can always come back to them.
               </p>
               <Link
-                href="/beauty/quiz"
+                href="/quiz"
                 style={{
                   display: 'inline-block',
                   backgroundColor: '#6d3b47',
@@ -129,7 +129,7 @@ export default function BeautyProfilePage() {
 
               <div style={{ textAlign: 'center' }}>
                 <Link
-                  href="/beauty/quiz"
+                  href="/quiz"
                   style={{
                     display: 'inline-block',
                     backgroundColor: '#6d3b47',
@@ -327,7 +327,7 @@ export default function BeautyProfilePage() {
                   : 'You haven\u2019t taken the skin type quiz yet.'}
               </div>
               <Link
-                href="/beauty/quiz"
+                href="/quiz"
                 style={{
                   display: 'inline-block',
                   backgroundColor: '#6d3b47',
