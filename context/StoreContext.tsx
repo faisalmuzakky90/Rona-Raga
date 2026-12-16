@@ -24,13 +24,36 @@ export interface UserProfile {
   memberSince: string;
 }
 
+/* Hasil quiz skin type — disimpan setelah user menyelesaikan quiz skin type */
+export interface SkinTypeResult {
+  concerns: string[];
+  sensitivity: string;
+  environment: string;
+  skinType: string;
+  updatedAt: string;
+}
+
+/* Hasil quiz shade — disimpan setelah user menyelesaikan quiz shade */
+export interface ShadeResult {
+  tone: string;
+  undertone: string;
+  updatedAt: string;
+}
+
 export interface BeautyProfileData {
+  /* Field lama — dipertahankan untuk kompatibilitas dengan halaman lain */
   concerns: string[];
   sensitivity: string;
   ingredientPreferences: string[];
   environment: string;
   skinType?: string;
   updatedAt: string;
+
+  /* Field baru */
+  hasCompletedSkinTypeQuiz: boolean;
+  hasCompletedShadeQuiz: boolean;
+  skinTypeResult?: SkinTypeResult;
+  shadeResult?: ShadeResult;
 }
 
 /* Pesanan yang sudah dibuat (dipakai halaman konfirmasi) */
@@ -55,19 +78,16 @@ interface StoreContextType {
   logout: () => void;
   cart: CartItem[];
   addToCart: (item: Omit<CartItem, 'selected'>) => void;
-  // shade opsional: kalau diisi, yang diubah hanya item dengan id + shade tsb
   updateQty: (id: string, delta: number, shade?: string) => void;
   removeItem: (id: string, shade?: string) => void;
   toggleSelect: (id: string, shade?: string) => void;
   toggleSelectAll: (checked: boolean) => void;
   clearSelectedItems: () => void;
-  // Total otomatis dihitung dari item yang dicentang
   selectedItems: CartItem[];
   subtotal: number;
   shipping: number;
   paymentFee: number;
   total: number;
-  // Buat pesanan dari item yang dicentang, simpan ke lastOrder, lalu kosongkan item tsb dari keranjang
   placeOrder: (paymentMethod?: string) => Order | null;
   lastOrder: Order | null;
   beautyProfile: BeautyProfileData;
@@ -112,16 +132,20 @@ const DEFAULT_CART: CartItem[] = [
   },
 ];
 
+/* User baru: belum pernah quiz sama sekali */
 const DEFAULT_BEAUTY_PROFILE: BeautyProfileData = {
-  concerns: ['Acne', 'Acne marks / dark spots'],
-  sensitivity: 'Not usually sensitive',
-  ingredientPreferences: ['Fragrance-free'],
-  environment: 'Mostly air-conditioned spaces',
-  skinType: 'Combination & Acne-Prone',
-  updatedAt: '22 November 2026',
+  concerns: [],
+  sensitivity: '',
+  ingredientPreferences: [],
+  environment: '',
+  skinType: undefined,
+  updatedAt: '',
+  hasCompletedSkinTypeQuiz: false,
+  hasCompletedShadeQuiz: false,
+  skinTypeResult: undefined,
+  shadeResult: undefined,
 };
 
-/* Cocokkan item: kalau shade diberikan, cocokkan id + shade; kalau tidak, cukup id */
 const isSameItem = (c: CartItem, id: string, shade?: string) =>
   c.id === id && (shade === undefined || c.shade === shade);
 
@@ -146,7 +170,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (savedAuth === 'true') setIsLoggedIn(true);
       if (savedUser) setUser(JSON.parse(savedUser));
       if (savedCart) setCart(JSON.parse(savedCart));
-      if (savedBeauty) setBeautyProfile(JSON.parse(savedBeauty));
+      if (savedBeauty) {
+        /* Merge dengan default agar field baru selalu ada untuk data lama */
+        const parsed = JSON.parse(savedBeauty);
+        setBeautyProfile({ ...DEFAULT_BEAUTY_PROFILE, ...parsed });
+      }
       if (savedOrder) setLastOrder(JSON.parse(savedOrder));
     } catch {}
     setHydrated(true);
@@ -216,14 +244,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setCart(prev => prev.filter(c => !c.selected));
   };
 
-  /* ===== Total otomatis dari item yang dicentang ===== */
   const selectedItems = cart.filter(c => c.selected);
   const subtotal = selectedItems.reduce((sum, c) => sum + c.price * c.qty, 0);
   const shipping = selectedItems.length > 0 ? SHIPPING_FEE : 0;
   const paymentFee = 0;
   const total = subtotal + shipping + paymentFee;
 
-  /* Buat pesanan dari item yang dicentang */
   const placeOrder = (paymentMethod: string = 'GoPay'): Order | null => {
     if (selectedItems.length === 0) return null;
 

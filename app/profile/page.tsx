@@ -9,9 +9,15 @@ export default function MyProfilePage() {
   const router = useRouter();
   const { user, beautyProfile, logout } = useStore();
 
+  const hasSkin = beautyProfile.hasCompletedSkinTypeQuiz && !!beautyProfile.skinTypeResult;
+  const hasShade = beautyProfile.hasCompletedShadeQuiz && !!beautyProfile.shadeResult;
+  const hasAny = hasSkin || hasShade;
+
   const handleLogout = () => {
-    logout();
-    router.push('/');
+    if (window.confirm('Are you sure you want to log out from this account?')) {
+      logout();
+      router.push('/');
+    }
   };
 
   return (
@@ -54,7 +60,6 @@ export default function MyProfilePage() {
             </button>
           </div>
 
-          {/* Two Column Layout matching Figma */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 410px', gap: 28, alignItems: 'start' }}>
             {/* Personal Information */}
             <div
@@ -119,32 +124,80 @@ export default function MyProfilePage() {
                 <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 34, lineHeight: 1.15, margin: '0 0 18px 0' }}>
                   Care that starts with you.
                 </h2>
-                <p style={{ fontSize: 15, color: '#665b63', lineHeight: 1.55, margin: '0 0 28px 0' }}>
-                  Your quiz results help us understand your skincare priorities and preferences.
+                <p style={{ fontSize: 15, color: '#665b63', lineHeight: 1.55, margin: '0 0 24px 0' }}>
+                  {hasAny
+                    ? 'Your quiz results help us understand your skincare priorities, preferences, and perfect shade.'
+                    : 'Take the beauty quiz to discover your skin type and your perfect shade match.'}
                 </p>
 
-                <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 6 }}>Your quiz results are ready</div>
-                <div style={{ fontSize: 14, color: '#665b63', marginBottom: 24 }}>
-                  Latest quiz: {beautyProfile.updatedAt}
-                </div>
+                {hasSkin && beautyProfile.skinTypeResult && (
+                  <div style={{ marginBottom: 14 }}>
+                    <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Skin type quiz</div>
+                    <div style={{ fontSize: 14, color: '#665b63', marginBottom: 2 }}>
+                      {beautyProfile.skinTypeResult.skinType}
+                    </div>
+                    <div style={{ fontSize: 13, color: '#665b63' }}>
+                      Last updated: {beautyProfile.skinTypeResult.updatedAt}
+                    </div>
+                  </div>
+                )}
+
+                {hasShade && beautyProfile.shadeResult && (
+                  <div style={{ marginBottom: 14 }}>
+                    <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Shade quiz</div>
+                    <div style={{ fontSize: 14, color: '#665b63', marginBottom: 2 }}>
+                      {beautyProfile.shadeResult.tone} · {beautyProfile.shadeResult.undertone}
+                    </div>
+                    <div style={{ fontSize: 13, color: '#665b63' }}>
+                      Last updated: {beautyProfile.shadeResult.updatedAt}
+                    </div>
+                  </div>
+                )}
+
+                {!hasAny && (
+                  <div style={{ fontSize: 14, color: '#665b63', marginBottom: 20 }}>
+                    No quiz results yet.
+                  </div>
+                )}
               </div>
 
-              <Link
-                href="/profile/beauty"
-                style={{
-                  display: 'block',
-                  textAlign: 'center',
-                  backgroundColor: '#6d3b47',
-                  color: '#fcfbfd',
-                  borderRadius: 8,
-                  padding: '15px 0',
-                  fontWeight: 600,
-                  fontSize: 16,
-                  textDecoration: 'none',
-                }}
-              >
-                View beauty profile
-              </Link>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <Link
+                  href="/beauty/quiz"
+                  style={{
+                    display: 'block',
+                    textAlign: 'center',
+                    backgroundColor: '#6d3b47',
+                    color: '#fcfbfd',
+                    borderRadius: 8,
+                    padding: '15px 0',
+                    fontWeight: 600,
+                    fontSize: 16,
+                    textDecoration: 'none',
+                  }}
+                >
+                  {hasSkin && hasShade ? 'Retake beauty quiz' : hasAny ? 'Complete your quiz' : 'Take beauty quiz'}
+                </Link>
+                {hasAny && (
+                  <Link
+                    href="/profile/beauty"
+                    style={{
+                      display: 'block',
+                      textAlign: 'center',
+                      backgroundColor: 'transparent',
+                      color: '#6d3b47',
+                      borderRadius: 8,
+                      padding: '12px 0',
+                      fontWeight: 600,
+                      fontSize: 15,
+                      textDecoration: 'none',
+                      border: '1px solid #d9ccd3',
+                    }}
+                  >
+                    View beauty profile
+                  </Link>
+                )}
+              </div>
             </div>
           </div>
         </main>

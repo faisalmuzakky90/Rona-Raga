@@ -9,7 +9,6 @@ import { LoadingOverlay, Spinner, useStoredLogin, useToast, LoadingButton } from
 
 /* ============================================================
    Step 1: choose what you want to discover
-   3 buttons always aligned in one row
    ============================================================ */
 function QuizStep1({ onSelect }: { onSelect: (choice: string) => void }) {
   const isLoggedIn = useStoredLogin();
@@ -57,7 +56,6 @@ function QuizStep1({ onSelect }: { onSelect: (choice: string) => void }) {
         What you want to discover ?
       </div>
 
-      {/* If not logged in, show message and login button */}
       {!isLoggedIn && (
         <div
           style={{
@@ -91,7 +89,6 @@ function QuizStep1({ onSelect }: { onSelect: (choice: string) => void }) {
         </div>
       )}
 
-      {/* Buttons only active when logged in */}
       {isLoggedIn && (
         <div style={{ display: 'flex', gap: 24, flexWrap: 'nowrap' }}>
           {options.map(o => (
@@ -133,7 +130,7 @@ function QuizStep1({ onSelect }: { onSelect: (choice: string) => void }) {
 }
 
 /* ============================================================
-   Login gate: quiz cannot be taken until user logs in
+   Login gate
    ============================================================ */
 function QuizLoginGate() {
   return (
@@ -396,9 +393,6 @@ function OptionButton({
 
 /* ============================================================
    Step 2: question form
-   - skin-type            -> skin questions (4)
-   - shades               -> shade questions (2)
-   - shades-and-skin-type -> all (6)
    ============================================================ */
 function QuizFormStep({
   quizType,
@@ -472,7 +466,6 @@ function QuizFormStep({
   return (
     <div className="rr-fade-up" style={{ backgroundColor: '#e5dce2', borderRadius: 10, maxHeight: 853, overflow: 'auto' }}>
       <div style={{ backgroundColor: '#e5dce2', borderRadius: 10, padding: '43px 80px 60px' }}>
-        {/* Header */}
         <div style={{ marginBottom: 24 }}>
           <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 14, color: '#6d3b47', marginBottom: 8 }}>
             {showSkin ? 'Skincare Personalization' : 'Shade Personalization'}
@@ -493,9 +486,7 @@ function QuizFormStep({
           </div>
         </div>
 
-        {/* Form container */}
         <div style={{ backgroundColor: '#fcfafb', borderRadius: 16, padding: '30px 32px' }}>
-          {/* ===== Pertanyaan skin type ===== */}
           {showSkin && (
             <>
               <div style={{ marginBottom: 32 }}>
@@ -541,7 +532,6 @@ function QuizFormStep({
 
           {showSkin && showShade && divider}
 
-          {/* ===== Pertanyaan shades ===== */}
           {showShade && (
             <>
               <div style={{ marginBottom: 32 }}>
@@ -685,7 +675,6 @@ export default function QuizPage() {
     'Preparing the best product recommendations...',
   ];
 
-  // Reset state bersih setiap kali halaman quiz dibuka atau di-retake
   useEffect(() => {
     setIsSubmitting(false);
     setSubmitStep(0);
@@ -748,12 +737,43 @@ export default function QuizPage() {
         throw new Error('Invalid recommendation format');
       }
 
+      const now = new Date().toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+
+      /* === SIMPAN HASIL SKIN TYPE (jika user menjawab pertanyaan skin) === */
       if (answers.concerns) {
-        updateBeautyProfile({
+        const skinResult = {
           concerns: answers.concerns,
-          sensitivity: answers.reaction?.[0] || 'Not usually sensitive',
-          environment: answers.environment?.[0] || 'Mostly air-conditioned spaces',
+          sensitivity: answers.reaction?.[0] || 'Not sure',
+          environment: answers.environment?.[0] || 'Mix of both',
           skinType: data.skinType || 'Personalized',
+          updatedAt: now,
+        };
+        updateBeautyProfile({
+          /* Field lama — tetap diisi untuk kompatibilitas */
+          concerns: skinResult.concerns,
+          sensitivity: skinResult.sensitivity,
+          environment: skinResult.environment,
+          skinType: skinResult.skinType,
+          /* Field baru */
+          hasCompletedSkinTypeQuiz: true,
+          skinTypeResult: skinResult,
+        });
+      }
+
+      /* === SIMPAN HASIL SHADE (jika user menjawab pertanyaan shade) === */
+      if (answers.tone || answers.undertone) {
+        const shadeResult = {
+          tone: answers.tone?.[0] || 'Not specified',
+          undertone: answers.undertone?.[0] || 'Not specified',
+          updatedAt: now,
+        };
+        updateBeautyProfile({
+          hasCompletedShadeQuiz: true,
+          shadeResult,
         });
       }
 
@@ -784,7 +804,6 @@ export default function QuizPage() {
       <div style={{ marginLeft: 360, flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <StoreHeader />
 
-        {/* Overlay abu-abu latar kuis */}
         <div
           style={{
             position: 'fixed',
