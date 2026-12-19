@@ -418,7 +418,7 @@ function FieldError({ message }: { message?: string }) {
 }
 
 /* ============================================================
-   Step 2: question form (validasi + auto-scroll)
+   Step 2: question form (validasi + auto-scroll + pre-fill feeling)
    ============================================================ */
 function QuizFormStep({
   quizType,
@@ -437,6 +437,7 @@ function QuizFormStep({
     concerns?: string[];
     sensitivity?: string;
     environment?: string;
+    feeling?: string;
     tone?: string;
     undertone?: string;
   };
@@ -444,7 +445,7 @@ function QuizFormStep({
   const [q1, setQ1] = useState<string[]>(initialAnswers?.concerns ?? []);
   const [q2, setQ2] = useState(initialAnswers?.sensitivity ?? '');
   const [q3, setQ3] = useState(initialAnswers?.environment ?? '');
-  const [q4, setQ4] = useState('');
+  const [q4, setQ4] = useState(initialAnswers?.feeling ?? '');
   const [tone, setTone] = useState(initialAnswers?.tone ?? '');
   const [undertone, setUndertone] = useState(initialAnswers?.undertone ?? '');
 
@@ -948,6 +949,7 @@ export default function QuizPage() {
             concerns: skin.concerns,
             sensitivity: skin.sensitivity,
             environment: skin.environment,
+            feeling: skin.feeling,
           }
         : {}),
       ...(showShade && shade
@@ -1025,6 +1027,7 @@ export default function QuizPage() {
           sensitivity: answers.reaction?.[0] || 'Not sure',
           environment: answers.environment?.[0] || 'Mix of both',
           skinType: data.skinType || 'Personalized',
+          feeling: answers.feeling?.[0] || 'Not specified',
           updatedAt: now,
           analysis: data.analysis,
           recommendations: data.recommendations,

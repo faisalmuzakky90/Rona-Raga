@@ -176,23 +176,21 @@ export default function BeautyProfilePage() {
                   {skin.skinType}
                 </span>
                 <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {skin.recommendations && skin.recommendations.length > 0 && (
-                    <Link
-                      href="/profile/recommendations#skin-type"
-                      style={{
-                        backgroundColor: '#6d3b47',
-                        color: '#fcfbfd',
-                        borderRadius: 8,
-                        padding: '8px 18px',
-                        fontWeight: 600,
-                        fontSize: 14,
-                        textDecoration: 'none',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      View recommendations
-                    </Link>
-                  )}
+                  <Link
+                    href="/profile/recommendations#skin-type"
+                    style={{
+                      backgroundColor: '#6d3b47',
+                      color: '#fcfbfd',
+                      borderRadius: 8,
+                      padding: '8px 18px',
+                      fontWeight: 600,
+                      fontSize: 14,
+                      textDecoration: 'none',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    View recommendations
+                  </Link>
                   <Link
                     href="/quiz?type=skin-type"
                     style={{
@@ -248,29 +246,11 @@ export default function BeautyProfilePage() {
                 </div>
 
                 <div style={{ border: '1px solid #e5dce2', borderRadius: 12, padding: '22px 24px', backgroundColor: '#fcfbfd' }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#6d3b47', marginBottom: 12 }}>INGREDIENT PREFERENCES</div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-                    {beautyProfile.ingredientPreferences.length > 0 ? (
-                      beautyProfile.ingredientPreferences.map(pref => (
-                        <span
-                          key={pref}
-                          style={{
-                            backgroundColor: '#f4eff3',
-                            color: '#1f181d',
-                            fontWeight: 600,
-                            fontSize: 15,
-                            padding: '6px 14px',
-                            borderRadius: 20,
-                          }}
-                        >
-                          {pref}
-                        </span>
-                      ))
-                    ) : (
-                      <span style={{ fontSize: 14, color: '#665b63' }}>No preferences yet</span>
-                    )}
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#6d3b47', marginBottom: 12 }}>SKIN FEEL BY MIDDAY</div>
+                  <div style={{ fontWeight: 700, fontSize: 22, color: '#1f181d', marginBottom: 14 }}>
+                    {skin.feeling || 'Not specified'}
                   </div>
-                  <div style={{ fontSize: 14, color: '#665b63' }}>A preference to guide your product choices.</div>
+                  <div style={{ fontSize: 14, color: '#665b63' }}>How your skin feels by midday without products.</div>
                 </div>
 
                 <div style={{ border: '1px solid #e5dce2', borderRadius: 12, padding: '22px 24px', backgroundColor: '#fcfbfd' }}>
@@ -316,23 +296,21 @@ export default function BeautyProfilePage() {
                   {shade.tone} · {shade.undertone}
                 </span>
                 <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {shade.recommendations && shade.recommendations.length > 0 && (
-                    <Link
-                      href="/profile/recommendations#shade"
-                      style={{
-                        backgroundColor: '#6d3b47',
-                        color: '#fcfbfd',
-                        borderRadius: 8,
-                        padding: '8px 18px',
-                        fontWeight: 600,
-                        fontSize: 14,
-                        textDecoration: 'none',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      View recommendations
-                    </Link>
-                  )}
+                  <Link
+                    href="/profile/recommendations#shade"
+                    style={{
+                      backgroundColor: '#6d3b47',
+                      color: '#fcfbfd',
+                      borderRadius: 8,
+                      padding: '8px 18px',
+                      fontWeight: 600,
+                      fontSize: 14,
+                      textDecoration: 'none',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    View recommendations
+                  </Link>
                   <Link
                     href="/quiz?type=shades"
                     style={{

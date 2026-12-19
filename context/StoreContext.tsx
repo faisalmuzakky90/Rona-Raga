@@ -40,7 +40,7 @@ export interface SkinTypeResult {
   environment: string;
   skinType: string;
   updatedAt: string;
-  /* Field opsional — dari API */
+  feeling?: string;         
   analysis?: string;
   recommendations?: QuizRecommendation[];
   tips?: string[];
