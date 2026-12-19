@@ -24,7 +24,7 @@ export interface UserProfile {
   memberSince: string;
 }
 
-/* Hasil quiz skin type — disimpan setelah user menyelesaikan quiz skin type */
+/* Rekomendasi produk hasil quiz (dari API) */
 export interface QuizRecommendation {
   name: string;
   brand: string;
@@ -33,28 +33,31 @@ export interface QuizRecommendation {
   keyIngredient: string;
 }
 
+/* Hasil quiz skin type — disimpan setelah user menyelesaikan quiz skin type */
 export interface SkinTypeResult {
   concerns: string[];
   sensitivity: string;
   environment: string;
   skinType: string;
   updatedAt: string;
-  analysis?: string;          
-  recommendations?: QuizRecommendation[]; 
-  tips?: string[];   
-}       
+  /* Field opsional — dari API */
+  analysis?: string;
+  recommendations?: QuizRecommendation[];
+  tips?: string[];
+}
 
+/* Hasil quiz shade — disimpan setelah user menyelesaikan quiz shade */
 export interface ShadeResult {
   tone: string;
   undertone: string;
   updatedAt: string;
-  analysis?: string;          
+  /* Field opsional — dari API */
+  analysis?: string;
   recommendations?: QuizRecommendation[];
-  tips?: string[];          
+  tips?: string[];
 }
 
 export interface BeautyProfileData {
-  /* Field lama — dipertahankan untuk kompatibilitas dengan halaman lain */
   concerns: string[];
   sensitivity: string;
   ingredientPreferences: string[];
@@ -62,7 +65,6 @@ export interface BeautyProfileData {
   skinType?: string;
   updatedAt: string;
 
-  /* Field baru */
   hasCompletedSkinTypeQuiz: boolean;
   hasCompletedShadeQuiz: boolean;
   skinTypeResult?: SkinTypeResult;
@@ -159,6 +161,17 @@ const DEFAULT_BEAUTY_PROFILE: BeautyProfileData = {
   shadeResult: undefined,
 };
 
+/* ===== Key localStorage global (sesi login) ===== */
+const LS_AUTH = 'rr_logged_in';
+const LS_USER = 'rr_user';
+
+/* ===== Key localStorage per akun (pakai suffix identifier) ===== */
+const keyBeauty = (id: string) => `rr_beauty_profile_${id}`;
+const keyCart = (id: string) => `rr_cart_${id}`;
+const keyOrder = (id: string) => `rr_last_order_${id}`;
+
+const normalizeId = (s: string) => s.trim().toLowerCase();
+
 const isSameItem = (c: CartItem, id: string, shade?: string) =>
   c.id === id && (shade === undefined || c.shade === shade);
 
@@ -167,49 +180,99 @@ const StoreContext = createContext<StoreContextType | null>(null);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [user, setUser] = useState<UserProfile>(DEFAULT_USER);
+  /* Identifier akun aktif (lowercased). Kosong saat belum login. */
+  const [accountId, setAccountId] = useState('');
   const [cart, setCart] = useState<CartItem[]>(DEFAULT_CART);
   const [beautyProfile, setBeautyProfile] = useState<BeautyProfileData>(DEFAULT_BEAUTY_PROFILE);
   const [lastOrder, setLastOrder] = useState<Order | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [hydrated, setHydrated] = useState(false);
 
+  /* ===== Load sesi login (global) saat mount ===== */
   useEffect(() => {
     try {
-      const savedAuth = localStorage.getItem('rr_logged_in');
-      const savedUser = localStorage.getItem('rr_user');
-      const savedCart = localStorage.getItem('rr_cart');
-      const savedBeauty = localStorage.getItem('rr_beauty_profile');
-      const savedOrder = localStorage.getItem('rr_last_order');
-      if (savedAuth === 'true') setIsLoggedIn(true);
-      if (savedUser) setUser(JSON.parse(savedUser));
-      if (savedCart) setCart(JSON.parse(savedCart));
-      if (savedBeauty) {
-        /* Merge dengan default agar field baru selalu ada untuk data lama */
-        const parsed = JSON.parse(savedBeauty);
-        setBeautyProfile({ ...DEFAULT_BEAUTY_PROFILE, ...parsed });
+      const savedAuth = localStorage.getItem(LS_AUTH);
+      const savedUser = localStorage.getItem(LS_USER);
+
+      if (savedAuth === 'true') {
+        setIsLoggedIn(true);
+        if (savedUser) {
+          const parsedUser: UserProfile = JSON.parse(savedUser);
+          setUser(parsedUser);
+          const id = normalizeId(parsedUser.email || parsedUser.phone || '');
+          setAccountId(id);
+        }
+      } else {
+        /* Belum login → data aktif = default kosong */
+        setCart([]);
+        setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
+        setLastOrder(null);
       }
-      if (savedOrder) setLastOrder(JSON.parse(savedOrder));
     } catch {}
     setHydrated(true);
   }, []);
 
+  /* ===== Load data per akun ketika accountId berubah ===== */
+  useEffect(() => {
+    if (!hydrated) return;
+
+    if (!accountId) {
+      setCart([]);
+      setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
+      setLastOrder(null);
+      return;
+    }
+
+    try {
+      const savedBeauty = localStorage.getItem(keyBeauty(accountId));
+      const savedCart = localStorage.getItem(keyCart(accountId));
+      const savedOrder = localStorage.getItem(keyOrder(accountId));
+
+      setCart(savedCart ? JSON.parse(savedCart) : []);
+      if (savedBeauty) {
+        const parsed = JSON.parse(savedBeauty);
+        setBeautyProfile({ ...DEFAULT_BEAUTY_PROFILE, ...parsed });
+      } else {
+        setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
+      }
+      setLastOrder(savedOrder ? JSON.parse(savedOrder) : null);
+    } catch {
+      setCart([]);
+      setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
+      setLastOrder(null);
+    }
+  }, [accountId, hydrated]);
+
+  /* ===== Simpan data per akun ke localStorage saat berubah ===== */
+  useEffect(() => {
+    if (!hydrated || !accountId) return;
+    try {
+      localStorage.setItem(keyBeauty(accountId), JSON.stringify(beautyProfile));
+      localStorage.setItem(keyCart(accountId), JSON.stringify(cart));
+      if (lastOrder) {
+        localStorage.setItem(keyOrder(accountId), JSON.stringify(lastOrder));
+      } else {
+        localStorage.removeItem(keyOrder(accountId));
+      }
+    } catch {}
+  }, [accountId, beautyProfile, cart, lastOrder, hydrated]);
+
+  /* ===== Simpan sesi login global saat berubah ===== */
   useEffect(() => {
     if (!hydrated) return;
     try {
-      localStorage.setItem('rr_logged_in', String(isLoggedIn));
-      localStorage.setItem('rr_user', JSON.stringify(user));
-      localStorage.setItem('rr_cart', JSON.stringify(cart));
-      localStorage.setItem('rr_beauty_profile', JSON.stringify(beautyProfile));
-      if (lastOrder) {
-        localStorage.setItem('rr_last_order', JSON.stringify(lastOrder));
-      } else {
-        localStorage.removeItem('rr_last_order');
-      }
+      localStorage.setItem(LS_AUTH, String(isLoggedIn));
+      localStorage.setItem(LS_USER, JSON.stringify(user));
     } catch {}
-  }, [isLoggedIn, user, cart, beautyProfile, lastOrder, hydrated]);
+  }, [isLoggedIn, user, hydrated]);
 
   const login = (email?: string, name?: string) => {
     setIsLoggedIn(true);
+
+    /* Tentukan identifier dari parameter atau user yang ada */
+    const rawId = (email || user.email || user.phone || '').trim();
+    const id = normalizeId(rawId);
+
     if (email || name) {
       setUser(prev => ({
         ...prev,
@@ -217,9 +280,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         name: name || prev.name,
       }));
     }
+
+    setAccountId(id);
   };
 
-  const logout = () => setIsLoggedIn(false);
+  const logout = () => {
+    setIsLoggedIn(false);
+    setAccountId('');
+    /* Reset data aktif ke default agar tidak bocor ke akun berikutnya */
+    setCart([]);
+    setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
+    setLastOrder(null);
+  };
 
   const addToCart = (item: Omit<CartItem, 'selected'>) => {
     setCart(prev => {
