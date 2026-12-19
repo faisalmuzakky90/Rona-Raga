@@ -418,7 +418,7 @@ function FieldError({ message }: { message?: string }) {
 }
 
 /* ============================================================
-   Step 2: question form (dengan validasi + auto-scroll)
+   Step 2: question form (validasi + auto-scroll)
    ============================================================ */
 function QuizFormStep({
   quizType,
@@ -456,7 +456,6 @@ function QuizFormStep({
   const [errUndertone, setErrUndertone] = useState('');
   const [attemptedSubmit, setAttemptedSubmit] = useState(false);
 
-  /* ===== Refs untuk auto-scroll ke pertanyaan kosong ===== */
   const q1Ref = useRef<HTMLDivElement | null>(null);
   const q2Ref = useRef<HTMLDivElement | null>(null);
   const q3Ref = useRef<HTMLDivElement | null>(null);
@@ -521,7 +520,6 @@ function QuizFormStep({
 
   const divider = <div style={{ height: 1, backgroundColor: '#e8dfe3', marginBottom: 24 }} />;
 
-  /* ===== Scroll ke pertanyaan pertama yang kosong ===== */
   const scrollToFirstEmpty = () => {
     const targets: { el: HTMLElement | null; empty: boolean }[] = [
       { el: q1Ref.current, empty: showSkin && q1.length === 0 },
@@ -534,7 +532,6 @@ function QuizFormStep({
     const first = targets.find(t => t.empty && t.el);
     if (first?.el) {
       first.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      // fokus agar keyboard/reader langsung ke section
       first.el.focus({ preventScroll: true });
     }
   };
@@ -591,7 +588,6 @@ function QuizFormStep({
     setAttemptedSubmit(true);
     const ok = validateAll();
     if (!ok) {
-      // Scroll ke pertanyaan pertama yang masih kosong (setelah state error dirender)
       window.setTimeout(scrollToFirstEmpty, 0);
       return;
     }
@@ -911,15 +907,20 @@ export default function QuizPage() {
     'Preparing the best product recommendations...',
   ];
 
+  /* Baca ?type= saat mount & saat URL berubah.
+     Jika tidak ada / tidak valid → paksa ke halaman pilih kuis (intro). */
   useEffect(() => {
     if (!authChecked) return;
     const typeParam = searchParams.get('type');
     if (typeParam && VALID_QUIZ_TYPES.includes(typeParam)) {
       setQuizType(typeParam);
       setStep('form');
+    } else {
+      setQuizType('');
+      setStep('intro');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authChecked]);
+  }, [authChecked, searchParams]);
 
   useEffect(() => {
     setIsSubmitting(false);
