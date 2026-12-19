@@ -6,6 +6,7 @@ import { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
 import { PRODUCTS, Product } from '@/lib/products';
+import { searchProductsFuzzy } from '@/lib/fuzzySearch';
 
 /* Daftar sub-kategori tiap grup (dropdown filter seperti halaman kategori) */
 const SUB_CATEGORIES: Record<string, string[]> = {
@@ -29,17 +30,22 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
   const [openGroup, setOpenGroup] = useState<string>('');
   const [page, setPage] = useState(1);
 
-  const baseProducts = PRODUCTS.filter(p => {
+  /* ===== LANGKAH 1: filter non-query (kategori, harga, rating, sub) ===== */
+  const baseFiltered = PRODUCTS.filter(p => {
     if (categoryFilter && p.category !== categoryFilter) return false;
-    if (initialQuery) {
-      const q = initialQuery.toLowerCase();
-      if (!p.name.toLowerCase().includes(q) && !p.brand.toLowerCase().includes(q)) return false;
-    }
     if (p.price > maxPrice) return false;
     if (minRating > 0 && p.rating < minRating) return false;
     if (selectedSub && !p.subCategory.toLowerCase().includes(selectedSub.toLowerCase())) return false;
     return true;
   });
+
+  /* ===== LANGKAH 2: search (exact dulu, lalu fuzzy jika kosong) ===== */
+  const fuzzyResult = initialQuery
+    ? searchProductsFuzzy(baseFiltered, initialQuery)
+    : { products: baseFiltered, correctedQuery: null, score: 0 };
+
+  const baseProducts = fuzzyResult.products;
+  const correctedQuery = fuzzyResult.correctedQuery;
 
   // Pad to 16 cards to match the Figma 4x4 grid look when unfiltered
   let displayList: Product[] = [...baseProducts];
@@ -275,6 +281,47 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
             / {titleLabel}
             {initialQuery ? ` / "${initialQuery}"` : ''}
           </div>
+
+          {/* ===== BANNER KOREKSI (jika fuzzy search mengoreksi query) ===== */}
+          {correctedQuery && (
+            <div
+              style={{
+                backgroundColor: '#f4eff3',
+                border: '1px solid #e4be44',
+                borderRadius: 10,
+                padding: '16px 22px',
+                marginBottom: 24,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                fontFamily: "'Montserrat', sans-serif",
+                fontSize: 17,
+                color: '#1f181d',
+              }}
+            >
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 28,
+                  height: 28,
+                  borderRadius: '50%',
+                  backgroundColor: '#e4be44',
+                  color: '#1f181d',
+                  fontWeight: 700,
+                  fontSize: 16,
+                  flexShrink: 0,
+                }}
+              >
+                i
+              </span>
+              <span>
+                Showing results for <strong>&ldquo;{correctedQuery}&rdquo;</strong>
+                {' '}instead of &ldquo;{initialQuery}&rdquo;.
+              </span>
+            </div>
+          )}
 
           {/* Sort By bar */}
           <div
