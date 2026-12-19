@@ -1,62 +1,53 @@
 'use client';
 
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useState, Suspense } from 'react';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
 import { PRODUCTS, Product } from '@/lib/products';
-
-/* Daftar sub-kategori tiap grup (silakan ubah sesuai kebutuhan) */
-const SUB_CATEGORIES: Record<string, string[]> = {
-  Face: ['Cushion', 'Foundation', 'BB & CC Cream', 'Tinted Moisturizer', 'Cake Foundation', 'Loose Powder'],
-  Eyes: ['Eyeshadow', 'Eyeliner', 'Mascara', 'Eyebrow'],
-  Lips: ['Lipstick', 'Lip Tint', 'Lip Gloss', 'Lip Balm'],
-  Cleanser: ['Face Wash', 'Micellar Water', 'Cleansing Balm'],
-  'Face Serum': ['Brightening', 'Hydrating', 'Acne Care'],
-  Moisturizer: ['Gel', 'Cream', 'Lotion'],
-};
+import { filterProducts, getCategoryMap } from '@/lib/filterProducts';
 
 function CategorySlugContent() {
   const params = useParams<{ slug: string }>();
+  const searchParams = useSearchParams();
   const slug = (params?.slug || 'makeup').toLowerCase();
   const categoryFilter: 'makeup' | 'skincare' = slug === 'skincare' ? 'skincare' : 'makeup';
+  const subParam = searchParams.get('sub') || '';
 
   const [maxPrice, setMaxPrice] = useState(1000000);
   const [minRating, setMinRating] = useState(0);
   const [sortBy, setSortBy] = useState<'default' | 'price-asc' | 'price-desc' | 'rating'>('default');
-  const [selectedSub, setSelectedSub] = useState<string>('');
-  const [openGroup, setOpenGroup] = useState<string>(''); // grup yang sedang terbuka
+  const [selectedGroup, setSelectedGroup] = useState<string>('');
+  const [selectedSub, setSelectedSub] = useState<string>(subParam);
+  const [openGroup, setOpenGroup] = useState<string>('');
   const [page, setPage] = useState(1);
 
-  const filtered = PRODUCTS.filter(p => {
-    if (p.category !== categoryFilter) return false;
-    if (p.price > maxPrice) return false;
-    if (minRating > 0 && p.rating < minRating) return false;
-    if (selectedSub && !p.subCategory.toLowerCase().includes(selectedSub.toLowerCase())) return false;
-    return true;
+  const categoryMap = getCategoryMap(categoryFilter);
+  const filterGroups = Object.keys(categoryMap);
+
+  const { products: filtered } = filterProducts({
+    products: PRODUCTS,
+    category: categoryFilter,
+    selectedGroup,
+    selectedSub,
+    maxPrice,
+    minRating,
   });
 
   let displayList: Product[] = [...filtered];
-  if (displayList.length > 0 && displayList.length < 16 && !selectedSub) {
-    const seed = displayList[0];
-    while (displayList.length < 16) displayList.push(seed);
-  }
   if (sortBy === 'price-asc') displayList = [...displayList].sort((a, b) => a.price - b.price);
   if (sortBy === 'price-desc') displayList = [...displayList].sort((a, b) => b.price - a.price);
   if (sortBy === 'rating') displayList = [...displayList].sort((a, b) => b.rating - a.rating);
 
   const titleLabel = categoryFilter === 'makeup' ? 'Make Up' : 'Skin Care';
-  const filterGroups = categoryFilter === 'skincare' ? ['Cleanser', 'Face Serum', 'Moisturizer'] : ['Face', 'Eyes', 'Lips'];
 
-  const handleToggleGroup = (grp: string) => {
-    if (openGroup === grp) {
-      setOpenGroup('');
-      setSelectedSub('');
-    } else {
-      setOpenGroup(grp);
-      setSelectedSub(grp);
-    }
+  const resetAll = () => {
+    setSelectedGroup('');
+    setSelectedSub('');
+    setOpenGroup('');
+    setMaxPrice(1000000);
+    setMinRating(0);
   };
 
   return (
@@ -68,17 +59,14 @@ function CategorySlugContent() {
               Filters
             </div>
             <button
-              onClick={() => {
-                setSelectedSub('');
-                setOpenGroup('');
-              }}
+              onClick={resetAll}
               style={{
                 background: 'none',
                 border: 'none',
                 padding: '4px 0',
                 cursor: 'pointer',
                 fontFamily: "'Montserrat', sans-serif",
-                fontWeight: !selectedSub ? 600 : 400,
+                fontWeight: !selectedSub && !selectedGroup ? 600 : 400,
                 fontSize: 16,
                 color: '#1f181d',
                 display: 'block',
@@ -90,25 +78,37 @@ function CategorySlugContent() {
 
             {filterGroups.map(grp => {
               const isOpen = openGroup === grp;
-              const subs = SUB_CATEGORIES[grp] || [];
+              const subs = categoryMap[grp] || [];
+              const isActive = selectedGroup === grp && !selectedSub;
               return (
                 <div key={grp}>
                   <button
-                    onClick={() => handleToggleGroup(grp)}
+                    onClick={() => {
+                      if (isActive && isOpen) {
+                        setOpenGroup('');
+                        setSelectedGroup('');
+                        setSelectedSub('');
+                      } else {
+                        setOpenGroup(grp);
+                        setSelectedGroup(grp);
+                        setSelectedSub('');
+                      }
+                    }}
                     aria-expanded={isOpen}
                     style={{
                       width: '100%',
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      background: 'none',
+                      background: isActive ? '#f8e9ec' : 'none',
                       border: 'none',
-                      padding: '6px 0',
+                      borderRadius: 6,
+                      padding: '6px 4px',
                       cursor: 'pointer',
                       fontFamily: "'Montserrat', sans-serif",
                       fontSize: 16,
-                      color: isOpen ? '#6d3b47' : '#1f181d',
-                      fontWeight: isOpen ? 600 : 400,
+                      color: isOpen || isActive ? '#6d3b47' : '#1f181d',
+                      fontWeight: isOpen || isActive ? 600 : 400,
                     }}
                   >
                     <span>{grp}</span>
@@ -123,7 +123,6 @@ function CategorySlugContent() {
                     </span>
                   </button>
 
-                  {/* Daftar sub-kategori: tersembunyi sampai grup diklik */}
                   <div
                     style={{
                       display: 'grid',
@@ -138,7 +137,7 @@ function CategorySlugContent() {
                           return (
                             <button
                               key={sub}
-                              onClick={() => setSelectedSub(active ? grp : sub)}
+                              onClick={() => setSelectedSub(active ? '' : sub)}
                               style={{
                                 textAlign: 'left',
                                 background: active ? '#f8e9ec' : 'transparent',
@@ -211,6 +210,7 @@ function CategorySlugContent() {
           <div style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 18, color: 'rgba(102, 91, 99, 0.7)', marginBottom: 20 }}>
             <Link href="/" style={{ color: 'inherit', textDecoration: 'none' }}>Home</Link> /{' '}
             <Link href="/categories" style={{ color: 'inherit', textDecoration: 'none' }}>Categories</Link> / {titleLabel}
+            {selectedSub ? ` / ${selectedSub}` : ''}
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 16, padding: '16px 0', borderTop: '1px solid #d9ccd3', borderBottom: '1px solid #d9ccd3', marginBottom: 32 }}>
@@ -227,30 +227,38 @@ function CategorySlugContent() {
             </select>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 32, marginBottom: 48 }}>
-            {displayList.map((product, i) => (
-              <Link
-                key={`${product.id}-${i}`}
-                href={`/products/${product.id}`}
-                style={{ backgroundColor: '#fcfbfd', borderRadius: 10, padding: 12, textDecoration: 'none', display: 'block' }}
-              >
-                <div style={{ position: 'relative', width: '100%', height: 220, marginBottom: 14 }}>
-                  <Image src={product.image} alt={product.name} fill style={{ objectFit: 'contain' }} />
-                </div>
-                <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 22, color: '#1f181d' }}>{product.brand}</div>
-                <div style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 18, color: '#1f181d', marginBottom: 10, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {product.shortName}
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 22, color: '#6d3b47' }}>{product.priceFormatted}</span>
-                  <span style={{ fontSize: 13, color: '#8c8484', border: '1px solid #ece8e8', borderRadius: 10, padding: '3px 8px' }}>{product.volume}</span>
-                </div>
-              </Link>
-            ))}
-          </div>
+          {displayList.length === 0 ? (
+            <div style={{ padding: '60px 0', textAlign: 'center', color: '#665b63', fontSize: 20 }}>
+              No products matched your filters.
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 32, marginBottom: 48 }}>
+              {displayList.map((product, i) => (
+                <Link
+                  key={`${product.id}-${i}`}
+                  href={`/products/${product.id}`}
+                  style={{ backgroundColor: '#fcfbfd', borderRadius: 10, padding: 12, textDecoration: 'none', display: 'block' }}
+                >
+                  <div style={{ position: 'relative', width: '100%', height: 220, marginBottom: 14 }}>
+                    <Image src={product.image} alt={product.name} fill style={{ objectFit: 'contain' }} />
+                  </div>
+                  <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 22, color: '#1f181d' }}>{product.brand}</div>
+                  <div style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 18, color: '#1f181d', marginBottom: 10, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {product.shortName}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 22, color: '#6d3b47' }}>{product.priceFormatted}</span>
+                    <span style={{ fontSize: 13, color: '#8c8484', border: '1px solid #ece8e8', borderRadius: 10, padding: '3px 8px' }}>{product.volume}</span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 24, borderTop: '1px solid #d9ccd3' }}>
-            <span style={{ fontSize: 18 }}>1 - {displayList.length} dari 883</span>
+            <span style={{ fontSize: 18 }}>
+              {displayList.length === 0 ? '0 - 0' : `1 - ${displayList.length}`} dari {PRODUCTS.length}
+            </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 18 }}>
               <span style={{ color: '#c4bbc0' }}>&laquo; &lsaquo;</span>
               {[1, 2, 3].map(n => (

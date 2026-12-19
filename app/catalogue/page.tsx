@@ -6,17 +6,7 @@ import { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
 import { PRODUCTS, Product } from '@/lib/products';
-import { searchProductsFuzzy } from '@/lib/fuzzySearch';
-
-/* Daftar sub-kategori tiap grup (dropdown filter seperti halaman kategori) */
-const SUB_CATEGORIES: Record<string, string[]> = {
-  Face: ['Cushion', 'Foundation', 'BB & CC Cream', 'Tinted Moisturizer', 'Cake Foundation', 'Loose Powder'],
-  Eyes: ['Eyeshadow', 'Eyeliner', 'Mascara', 'Eyebrow'],
-  Lips: ['Lipstick', 'Lip Tint', 'Lip Gloss', 'Lip Balm'],
-  Cleanser: ['Face Wash', 'Micellar Water', 'Cleansing Balm'],
-  'Face Serum': ['Brightening', 'Hydrating', 'Acne Care'],
-  Moisturizer: ['Gel', 'Cream', 'Lotion'],
-};
+import { filterProducts, getCategoryMap } from '@/lib/filterProducts';
 
 function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'skincare' }) {
   const searchParams = useSearchParams();
@@ -26,38 +16,25 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
   const [maxPrice, setMaxPrice] = useState(1000000);
   const [minRating, setMinRating] = useState(0);
   const [sortBy, setSortBy] = useState<'default' | 'price-asc' | 'price-desc' | 'rating'>('default');
+  const [selectedGroup, setSelectedGroup] = useState<string>('');
   const [selectedSub, setSelectedSub] = useState<string>(subParam);
   const [openGroup, setOpenGroup] = useState<string>('');
   const [page, setPage] = useState(1);
 
-  /* ===== LANGKAH 1: filter non-query (kategori, harga, rating, sub) ===== */
-  const baseFiltered = PRODUCTS.filter(p => {
-    if (categoryFilter && p.category !== categoryFilter) return false;
-    if (p.price > maxPrice) return false;
-    if (minRating > 0 && p.rating < minRating) return false;
-    if (selectedSub && !p.subCategory.toLowerCase().includes(selectedSub.toLowerCase())) return false;
-    return true;
+  const categoryMap = getCategoryMap(categoryFilter);
+  const filterGroups = Object.keys(categoryMap);
+
+  const { products: baseProducts, correctedQuery } = filterProducts({
+    products: PRODUCTS,
+    category: categoryFilter,
+    query: initialQuery,
+    selectedGroup,
+    selectedSub,
+    maxPrice,
+    minRating,
   });
 
-  /* ===== LANGKAH 2: search (exact dulu, lalu fuzzy jika kosong) ===== */
-  const fuzzyResult = initialQuery
-    ? searchProductsFuzzy(baseFiltered, initialQuery)
-    : { products: baseFiltered, correctedQuery: null, score: 0 };
-
-  const baseProducts = fuzzyResult.products;
-  const correctedQuery = fuzzyResult.correctedQuery;
-
-  // Pad to 16 cards to match the Figma 4x4 grid look when unfiltered
   let displayList: Product[] = [...baseProducts];
-  if (displayList.length > 0 && displayList.length < 16 && !initialQuery && !selectedSub) {
-    const seed = categoryFilter === 'makeup'
-      ? PRODUCTS.find(p => p.id === 'make-over-two-way-cake') || displayList[0]
-      : PRODUCTS.find(p => p.id === 'the-ordinary-niacinamide') || displayList[0];
-    while (displayList.length < 16) {
-      displayList.push(seed);
-    }
-  }
-
   if (sortBy === 'price-asc') displayList = [...displayList].sort((a, b) => a.price - b.price);
   if (sortBy === 'price-desc') displayList = [...displayList].sort((a, b) => b.price - a.price);
   if (sortBy === 'rating') displayList = [...displayList].sort((a, b) => b.rating - a.rating);
@@ -65,15 +42,17 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
   const titleLabel =
     categoryFilter === 'makeup' ? 'Make Up' : categoryFilter === 'skincare' ? 'Skin Care' : 'All Products';
 
-  const filterGroups =
-    categoryFilter === 'skincare'
-      ? ['Cleanser', 'Face Serum', 'Moisturizer']
-      : ['Face', 'Eyes', 'Lips'];
+  const resetAll = () => {
+    setSelectedSub('');
+    setSelectedGroup('');
+    setOpenGroup('');
+    setMaxPrice(1000000);
+    setMinRating(0);
+  };
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#fcfbfd' }}>
       <StoreSidebar activePage="categories">
-        {/* Sidebar Filters matching Figma */}
         <div style={{ padding: '24px 26px' }}>
           <div
             style={{
@@ -88,17 +67,14 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
               Filters
             </div>
             <button
-              onClick={() => {
-                setSelectedSub('');
-                setOpenGroup('');
-              }}
+              onClick={resetAll}
               style={{
                 background: 'none',
                 border: 'none',
                 padding: '4px 0',
                 cursor: 'pointer',
                 fontFamily: "'Montserrat', sans-serif",
-                fontWeight: !selectedSub ? 600 : 400,
+                fontWeight: !selectedSub && !selectedGroup ? 600 : 400,
                 fontSize: 16,
                 color: '#1f181d',
                 display: 'block',
@@ -110,17 +86,20 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
 
             {filterGroups.map(grp => {
               const isOpen = openGroup === grp;
-              const subs = SUB_CATEGORIES[grp] || [];
+              const subs = categoryMap[grp] || [];
+              const isActive = selectedGroup === grp && !selectedSub;
               return (
                 <div key={grp}>
                   <button
                     onClick={() => {
-                      if (openGroup === grp) {
+                      if (isActive && isOpen) {
                         setOpenGroup('');
+                        setSelectedGroup('');
                         setSelectedSub('');
                       } else {
                         setOpenGroup(grp);
-                        setSelectedSub(grp);
+                        setSelectedGroup(grp);
+                        setSelectedSub('');
                       }
                     }}
                     aria-expanded={isOpen}
@@ -129,14 +108,15 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      background: 'none',
+                      background: isActive ? '#f8e9ec' : 'none',
                       border: 'none',
-                      padding: '6px 0',
+                      borderRadius: 6,
+                      padding: '6px 4px',
                       cursor: 'pointer',
                       fontFamily: "'Montserrat', sans-serif",
                       fontSize: 16,
-                      color: isOpen ? '#6d3b47' : '#1f181d',
-                      fontWeight: isOpen ? 600 : 400,
+                      color: isOpen || isActive ? '#6d3b47' : '#1f181d',
+                      fontWeight: isOpen || isActive ? 600 : 400,
                     }}
                   >
                     <span>{grp}</span>
@@ -151,7 +131,6 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
                     </span>
                   </button>
 
-                  {/* Daftar sub-kategori: tersembunyi sampai grup diklik */}
                   <div
                     style={{
                       display: 'grid',
@@ -166,7 +145,7 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
                           return (
                             <button
                               key={sub}
-                              onClick={() => setSelectedSub(active ? grp : sub)}
+                              onClick={() => setSelectedSub(active ? '' : sub)}
                               style={{
                                 textAlign: 'left',
                                 background: active ? '#f8e9ec' : 'transparent',
@@ -282,7 +261,7 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
             {initialQuery ? ` / "${initialQuery}"` : ''}
           </div>
 
-          {/* ===== BANNER KOREKSI (jika fuzzy search mengoreksi query) ===== */}
+          {/* Banner koreksi fuzzy */}
           {correctedQuery && (
             <div
               style={{
@@ -323,7 +302,7 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
             </div>
           )}
 
-          {/* Sort By bar */}
+          {/* Sort By */}
           <div
             style={{
               display: 'flex',
@@ -438,7 +417,7 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
             }}
           >
             <span style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 18, color: '#1f181d' }}>
-              1 - {displayList.length} dari 883
+              {displayList.length === 0 ? '0 - 0' : `1 - ${displayList.length}`} dari {PRODUCTS.length}
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 18 }}>
               <span style={{ color: '#c4bbc0' }}>&laquo; &lsaquo;</span>
