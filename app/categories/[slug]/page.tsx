@@ -3,7 +3,7 @@
 import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState, Suspense } from 'react';
+import { useState, Suspense, useMemo } from 'react';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
 import { PRODUCTS, Product } from '@/lib/products';
 import { filterProducts, getCategoryMap } from '@/lib/filterProducts';
@@ -13,28 +13,50 @@ function CategorySlugContent() {
   const searchParams = useSearchParams();
   const slug = (params?.slug || 'makeup').toLowerCase();
   const categoryFilter: 'makeup' | 'skincare' = slug === 'skincare' ? 'skincare' : 'makeup';
-  const subParam = searchParams.get('sub') || '';
+  const initialSub = searchParams.get('sub') || '';
 
   const [maxPrice, setMaxPrice] = useState(1000000);
   const [minRating, setMinRating] = useState(0);
   const [sortBy, setSortBy] = useState<'default' | 'price-asc' | 'price-desc' | 'rating'>('default');
   const [selectedGroup, setSelectedGroup] = useState<string>('');
-  const [selectedSub, setSelectedSub] = useState<string>(subParam);
+  const [selectedSub, setSelectedSub] = useState<string>(initialSub);
   const [openGroup, setOpenGroup] = useState<string>('');
   const [page, setPage] = useState(1);
 
   const categoryMap = getCategoryMap(categoryFilter);
   const filterGroups = Object.keys(categoryMap);
 
+  /* Saat dibuka dengan ?sub=Foundation, cari grup induknya (Face)
+     agar dropdown terbuka & breadcrumb lengkap. */
+  const initialParentGroup = useMemo(() => {
+    if (!initialSub) return '';
+    for (const [grp, subs] of Object.entries(categoryMap)) {
+      if (subs.some(s => s.toLowerCase() === initialSub.toLowerCase())) return grp;
+    }
+    return '';
+  }, [initialSub, categoryMap]);
+
+  /* Tentukan grup aktif: kalau user klik sub → cari induknya,
+     kalau user klik grup → grup itu. */
+  const activeGroup = useMemo(() => {
+    if (selectedSub) {
+      for (const [grp, subs] of Object.entries(categoryMap)) {
+        if (subs.some(s => s.toLowerCase() === selectedSub.toLowerCase())) return grp;
+      }
+    }
+    return selectedGroup;
+  }, [selectedSub, selectedGroup, categoryMap]);
+
   const { products: filtered } = filterProducts({
     products: PRODUCTS,
     category: categoryFilter,
-    selectedGroup,
+    selectedGroup: activeGroup,
     selectedSub,
     maxPrice,
     minRating,
   });
 
+  /* Tidak ada padding dummy. Jika hasil kosong → kosong jujur. */
   let displayList: Product[] = [...filtered];
   if (sortBy === 'price-asc') displayList = [...displayList].sort((a, b) => a.price - b.price);
   if (sortBy === 'price-desc') displayList = [...displayList].sort((a, b) => b.price - a.price);
@@ -66,7 +88,7 @@ function CategorySlugContent() {
                 padding: '4px 0',
                 cursor: 'pointer',
                 fontFamily: "'Montserrat', sans-serif",
-                fontWeight: !selectedSub && !selectedGroup ? 600 : 400,
+                fontWeight: !selectedSub && !activeGroup ? 600 : 400,
                 fontSize: 16,
                 color: '#1f181d',
                 display: 'block',
@@ -77,17 +99,16 @@ function CategorySlugContent() {
             </button>
 
             {filterGroups.map(grp => {
-              const isOpen = openGroup === grp;
+              const isOpen = openGroup === grp || (activeGroup === grp && !openGroup);
               const subs = categoryMap[grp] || [];
-              const isActive = selectedGroup === grp && !selectedSub;
+              const isGroupActive = activeGroup === grp && !selectedSub;
               return (
                 <div key={grp}>
                   <button
                     onClick={() => {
-                      if (isActive && isOpen) {
+                      if (activeGroup === grp && !selectedSub && isOpen) {
                         setOpenGroup('');
                         setSelectedGroup('');
-                        setSelectedSub('');
                       } else {
                         setOpenGroup(grp);
                         setSelectedGroup(grp);
@@ -100,15 +121,15 @@ function CategorySlugContent() {
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      background: isActive ? '#f8e9ec' : 'none',
+                      background: isGroupActive ? '#f8e9ec' : 'none',
                       border: 'none',
                       borderRadius: 6,
                       padding: '6px 4px',
                       cursor: 'pointer',
                       fontFamily: "'Montserrat', sans-serif",
                       fontSize: 16,
-                      color: isOpen || isActive ? '#6d3b47' : '#1f181d',
-                      fontWeight: isOpen || isActive ? 600 : 400,
+                      color: isOpen || isGroupActive ? '#6d3b47' : '#1f181d',
+                      fontWeight: isOpen || isGroupActive ? 600 : 400,
                     }}
                   >
                     <span>{grp}</span>
@@ -207,9 +228,14 @@ function CategorySlugContent() {
         <StoreHeader />
 
         <main style={{ marginTop: 151, padding: '36px 60px 60px 60px', flex: 1 }}>
+          {/* ===== BREADCRUMB DINAMIS =====
+              Home / Categories / Make Up / Face / Foundation
+              (kalau hanya grup dipilih: ... / Face) */}
           <div style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 18, color: 'rgba(102, 91, 99, 0.7)', marginBottom: 20 }}>
             <Link href="/" style={{ color: 'inherit', textDecoration: 'none' }}>Home</Link> /{' '}
-            <Link href="/categories" style={{ color: 'inherit', textDecoration: 'none' }}>Categories</Link> / {titleLabel}
+            <Link href="/categories" style={{ color: 'inherit', textDecoration: 'none' }}>Categories</Link> /{' '}
+            <Link href={`/categories/${categoryFilter}`} style={{ color: 'inherit', textDecoration: 'none' }}>{titleLabel}</Link>
+            {activeGroup ? ` / ${activeGroup}` : ''}
             {selectedSub ? ` / ${selectedSub}` : ''}
           </div>
 
@@ -227,6 +253,7 @@ function CategorySlugContent() {
             </select>
           </div>
 
+          {/* ===== GRID JUJUR: kosong jika tidak ada produk cocok ===== */}
           {displayList.length === 0 ? (
             <div style={{ padding: '60px 0', textAlign: 'center', color: '#665b63', fontSize: 20 }}>
               No products matched your filters.

@@ -393,7 +393,6 @@ function OptionButton({
 
 /* ============================================================
    Step 2: question form
-   Props baru: initialAnswers (pre-fill saat retake)
    ============================================================ */
 function QuizFormStep({
   quizType,
@@ -419,7 +418,7 @@ function QuizFormStep({
   const [q1, setQ1] = useState<string[]>(initialAnswers?.concerns ?? []);
   const [q2, setQ2] = useState(initialAnswers?.sensitivity ?? '');
   const [q3, setQ3] = useState(initialAnswers?.environment ?? '');
-  const [q4, setQ4] = useState(''); // feeling tidak tersimpan di SkinTypeResult
+  const [q4, setQ4] = useState('');
   const [tone, setTone] = useState(initialAnswers?.tone ?? '');
   const [undertone, setUndertone] = useState(initialAnswers?.undertone ?? '');
 
@@ -478,7 +477,6 @@ function QuizFormStep({
     <div className="rr-fade-up" style={{ backgroundColor: '#e5dce2', borderRadius: 10, maxHeight: 853, overflow: 'auto' }}>
       <div style={{ backgroundColor: '#e5dce2', borderRadius: 10, padding: '43px 80px 60px' }}>
         <div style={{ marginBottom: 24 }}>
-          {/* Tombol back ke pilih kuis */}
           <button
             type="button"
             onClick={onBack}
@@ -713,8 +711,6 @@ export default function QuizPage() {
     'Preparing the best product recommendations...',
   ];
 
-  /* Baca ?type= saat mount. Jika valid → langsung ke form + set quizType.
-     Hanya dilakukan setelah auth check supaya tidak balapan. */
   useEffect(() => {
     if (!authChecked) return;
     const typeParam = searchParams.get('type');
@@ -739,7 +735,6 @@ export default function QuizPage() {
     return () => window.clearInterval(timer);
   }, [isSubmitting, overlaySteps.length]);
 
-  /* Pre-fill: bangun objek initialAnswers dari beautyProfile berdasarkan quizType */
   const initialAnswers = useMemo(() => {
     const skin = beautyProfile.skinTypeResult;
     const shade = beautyProfile.shadeResult;
@@ -830,6 +825,9 @@ export default function QuizPage() {
           environment: answers.environment?.[0] || 'Mix of both',
           skinType: data.skinType || 'Personalized',
           updatedAt: now,
+          analysis: data.analysis,
+          recommendations: data.recommendations,
+          tips: data.tips,
         };
         updateBeautyProfile({
           concerns: skinResult.concerns,
@@ -846,6 +844,9 @@ export default function QuizPage() {
           tone: answers.tone?.[0] || 'Not specified',
           undertone: answers.undertone?.[0] || 'Not specified',
           updatedAt: now,
+          analysis: data.analysis,
+          recommendations: data.recommendations,
+          tips: data.tips,
         };
         updateBeautyProfile({
           hasCompletedShadeQuiz: true,
@@ -853,7 +854,6 @@ export default function QuizPage() {
         });
       }
 
-      /* Simpan quizType ke quizResults agar halaman results tahu tipe kuis */
       sessionStorage.setItem('quizResults', JSON.stringify({ ...data, quizType }));
       toast({
         tone: 'success',

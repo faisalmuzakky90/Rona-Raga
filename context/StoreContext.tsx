@@ -25,19 +25,32 @@ export interface UserProfile {
 }
 
 /* Hasil quiz skin type — disimpan setelah user menyelesaikan quiz skin type */
+export interface QuizRecommendation {
+  name: string;
+  brand: string;
+  reason: string;
+  priceRange: string;
+  keyIngredient: string;
+}
+
 export interface SkinTypeResult {
   concerns: string[];
   sensitivity: string;
   environment: string;
   skinType: string;
   updatedAt: string;
-}
+  analysis?: string;          
+  recommendations?: QuizRecommendation[]; 
+  tips?: string[];   
+}       
 
-/* Hasil quiz shade — disimpan setelah user menyelesaikan quiz shade */
 export interface ShadeResult {
   tone: string;
   undertone: string;
   updatedAt: string;
+  analysis?: string;          
+  recommendations?: QuizRecommendation[];
+  tips?: string[];          
 }
 
 export interface BeautyProfileData {

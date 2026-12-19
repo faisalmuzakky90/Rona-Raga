@@ -175,23 +175,41 @@ export default function BeautyProfilePage() {
                 >
                   {skin.skinType}
                 </span>
-                <Link
-                  href="/quiz?type=skin-type"
-                  style={{
-                    marginLeft: 'auto',
-                    backgroundColor: 'transparent',
-                    color: '#6d3b47',
-                    border: '1px solid #d9ccd3',
-                    borderRadius: 8,
-                    padding: '8px 18px',
-                    fontWeight: 600,
-                    fontSize: 14,
-                    textDecoration: 'none',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  Retake skin type quiz
-                </Link>
+                <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {skin.recommendations && skin.recommendations.length > 0 && (
+                    <Link
+                      href="/profile/recommendations#skin-type"
+                      style={{
+                        backgroundColor: '#6d3b47',
+                        color: '#fcfbfd',
+                        borderRadius: 8,
+                        padding: '8px 18px',
+                        fontWeight: 600,
+                        fontSize: 14,
+                        textDecoration: 'none',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      View recommendations
+                    </Link>
+                  )}
+                  <Link
+                    href="/quiz?type=skin-type"
+                    style={{
+                      backgroundColor: 'transparent',
+                      color: '#6d3b47',
+                      border: '1px solid #d9ccd3',
+                      borderRadius: 8,
+                      padding: '8px 18px',
+                      fontWeight: 600,
+                      fontSize: 14,
+                      textDecoration: 'none',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Retake skin type quiz
+                  </Link>
+                </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, marginBottom: 24 }}>
@@ -297,23 +315,41 @@ export default function BeautyProfilePage() {
                 >
                   {shade.tone} · {shade.undertone}
                 </span>
-                <Link
-                  href="/quiz?type=shades"
-                  style={{
-                    marginLeft: 'auto',
-                    backgroundColor: 'transparent',
-                    color: '#6d3b47',
-                    border: '1px solid #d9ccd3',
-                    borderRadius: 8,
-                    padding: '8px 18px',
-                    fontWeight: 600,
-                    fontSize: 14,
-                    textDecoration: 'none',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  Retake shade quiz
-                </Link>
+                <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {shade.recommendations && shade.recommendations.length > 0 && (
+                    <Link
+                      href="/profile/recommendations#shade"
+                      style={{
+                        backgroundColor: '#6d3b47',
+                        color: '#fcfbfd',
+                        borderRadius: 8,
+                        padding: '8px 18px',
+                        fontWeight: 600,
+                        fontSize: 14,
+                        textDecoration: 'none',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      View recommendations
+                    </Link>
+                  )}
+                  <Link
+                    href="/quiz?type=shades"
+                    style={{
+                      backgroundColor: 'transparent',
+                      color: '#6d3b47',
+                      border: '1px solid #d9ccd3',
+                      borderRadius: 8,
+                      padding: '8px 18px',
+                      fontWeight: 600,
+                      fontSize: 14,
+                      textDecoration: 'none',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Retake shade quiz
+                  </Link>
+                </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, marginBottom: 24 }}>
