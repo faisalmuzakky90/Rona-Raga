@@ -222,7 +222,7 @@ export default function CategoriesPage() {
                   {items.map(item => (
                     <li key={item}>
                       <Link
-                        href={`/categories/${selectedTab}?sub=${encodeURIComponent(item)}`}
+                        href={`/categories/${selectedTab}?sub=${encodeURIComponent(item)}&source=category`}
                         replace={false}
                         style={{
                           fontFamily: "'Montserrat', sans-serif",

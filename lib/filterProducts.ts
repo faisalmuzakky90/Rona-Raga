@@ -4,8 +4,6 @@ import { searchProductsFuzzy } from './fuzzySearch';
 /* ============================================================
    STRUKTUR KATEGORI & SUB-KATEGORI (single source of truth)
    - Dipakai oleh: /categories, /catalogue, /categories/[slug]
-   - Jika nanti produk baru ditambah, cukup pastikan `subCategory`
-     di PRODUCTS cocok dengan salah satu nama di sini.
    ============================================================ */
 
 export const MAKEUP_CATEGORIES: Record<string, string[]> = {
@@ -62,8 +60,9 @@ export interface FilterOptions {
   products: Product[];
   category?: 'makeup' | 'skincare';
   query?: string;
-  selectedGroup?: string; // mis. "Face"
-  selectedSub?: string;   // mis. "Cushion", "Contact Lense"
+  fuzzy?: boolean; // ← BARU: default false (exact match saja)
+  selectedGroup?: string;
+  selectedSub?: string;
   maxPrice?: number;
   minRating?: number;
 }
@@ -73,15 +72,8 @@ export interface FilterResult {
   correctedQuery: string | null;
 }
 
-/**
- * Filter terpusat:
- * 1) kategori (makeup/skincare)
- * 2) harga & rating
- * 3) grup/sub (fleksibel: cocokkan subCategory produk ke nama grup ATAU sub-item)
- * 4) search exact → fuzzy
- */
 export function filterProducts(opts: FilterOptions): FilterResult {
-  const { products, category, query, selectedGroup, selectedSub, maxPrice, minRating } = opts;
+  const { products, category, query, fuzzy = false, selectedGroup, selectedSub, maxPrice, minRating } = opts;
 
   let list = products;
 
@@ -98,18 +90,9 @@ export function filterProducts(opts: FilterOptions): FilterResult {
 
   if (selectedSub) {
     const subL = selectedSub.toLowerCase();
-    const grpMap = getCategoryMap(category);
-    // Cari grup induk yang memuat selectedSub (untuk mendukung produk yang hanya punya subCategory = nama grup)
-    const parentGroup = Object.keys(grpMap).find(g =>
-      grpMap[g].some(s => s.toLowerCase() === subL)
-    );
-
     list = list.filter(p => {
       const sc = p.subCategory.toLowerCase();
       if (sc.includes(subL)) return true;
-      // Jika produk hanya punya subCategory = nama grup (mis. "Eyes"), tapi user memilih sub-item di dalam grup itu (mis. "Contact Lense"):
-      // Produk dengan subCategory grup tersebut dianggap tidak cocok dengan sub-item spesifik,
-      // sehingga hasil kosong (jujur). Kecuali subCategory produk memang nama sub-item.
       return false;
     });
   } else if (selectedGroup) {
@@ -117,9 +100,22 @@ export function filterProducts(opts: FilterOptions): FilterResult {
     list = list.filter(p => p.subCategory.toLowerCase() === grpL || p.subCategory.toLowerCase().includes(grpL));
   }
 
+  /* ===== Search ===== */
   if (query && query.trim()) {
-    const fuzzy = searchProductsFuzzy(list, query);
-    return { products: fuzzy.products, correctedQuery: fuzzy.correctedQuery };
+    if (fuzzy) {
+      const fuzzyRes = searchProductsFuzzy(list, query);
+      return { products: fuzzyRes.products, correctedQuery: fuzzyRes.correctedQuery };
+    }
+
+    /* Exact match saja (substring case-insensitive) — tanpa koreksi */
+    const lower = query.trim().toLowerCase();
+    const exact = list.filter(
+      p =>
+        p.name.toLowerCase().includes(lower) ||
+        p.brand.toLowerCase().includes(lower) ||
+        p.shortName.toLowerCase().includes(lower)
+    );
+    return { products: exact, correctedQuery: null };
   }
 
   return { products: list, correctedQuery: null };

@@ -76,7 +76,7 @@ export default function BrandsPage() {
               {list.map((brand, idx) => (
                 <Link
                   key={`${brand}-${idx}`}
-                  href={`/catalogue?q=${encodeURIComponent(brand)}`}
+                  href={`/catalogue?q=${encodeURIComponent(brand)}&source=brand`}
                   style={{
                     fontFamily: "'Montserrat', sans-serif",
                     fontWeight: 400,

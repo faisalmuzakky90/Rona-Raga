@@ -12,6 +12,7 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get('q') || '';
   const subParam = searchParams.get('sub') || '';
+  const source = searchParams.get('source') || '';
 
   const [maxPrice, setMaxPrice] = useState(1000000);
   const [minRating, setMinRating] = useState(0);
@@ -24,10 +25,12 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
   const categoryMap = getCategoryMap(categoryFilter);
   const filterGroups = Object.keys(categoryMap);
 
+  /* Fuzzy hanya aktif saat datang dari search bar (source=search) */
   const { products: baseProducts, correctedQuery } = filterProducts({
     products: PRODUCTS,
     category: categoryFilter,
     query: initialQuery,
+    fuzzy: source !== 'brand' && source !== 'category',
     selectedGroup,
     selectedSub,
     maxPrice,
