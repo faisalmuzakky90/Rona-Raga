@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { StoreSidebar, StoreHeader } from '@/components/StoreShell';
 import { useStore } from '@/context/StoreContext';
@@ -391,8 +391,34 @@ function OptionButton({
   );
 }
 
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <div
+      role="alert"
+      style={{
+        marginTop: 10,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        fontFamily: "'Montserrat', sans-serif",
+        fontWeight: 500,
+        fontSize: 13,
+        color: '#a63d4b',
+      }}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+        <circle cx="12" cy="12" r="9" stroke="#a63d4b" strokeWidth="1.8" />
+        <path d="M12 7.5v5.5" stroke="#a63d4b" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="12" cy="16.5" r="1.1" fill="#a63d4b" />
+      </svg>
+      <span>{message}</span>
+    </div>
+  );
+}
+
 /* ============================================================
-   Step 2: question form
+   Step 2: question form (dengan validasi + auto-scroll)
    ============================================================ */
 function QuizFormStep({
   quizType,
@@ -422,6 +448,22 @@ function QuizFormStep({
   const [tone, setTone] = useState(initialAnswers?.tone ?? '');
   const [undertone, setUndertone] = useState(initialAnswers?.undertone ?? '');
 
+  const [errQ1, setErrQ1] = useState('');
+  const [errQ2, setErrQ2] = useState('');
+  const [errQ3, setErrQ3] = useState('');
+  const [errQ4, setErrQ4] = useState('');
+  const [errTone, setErrTone] = useState('');
+  const [errUndertone, setErrUndertone] = useState('');
+  const [attemptedSubmit, setAttemptedSubmit] = useState(false);
+
+  /* ===== Refs untuk auto-scroll ke pertanyaan kosong ===== */
+  const q1Ref = useRef<HTMLDivElement | null>(null);
+  const q2Ref = useRef<HTMLDivElement | null>(null);
+  const q3Ref = useRef<HTMLDivElement | null>(null);
+  const q4Ref = useRef<HTMLDivElement | null>(null);
+  const toneRef = useRef<HTMLDivElement | null>(null);
+  const undertoneRef = useRef<HTMLDivElement | null>(null);
+
   const showSkin = quizType !== 'shades';
   const showShade = quizType !== 'skin-type';
   const totalQuestions = (showSkin ? 4 : 0) + (showShade ? 2 : 0);
@@ -430,8 +472,14 @@ function QuizFormStep({
   const toggleQ1 = (val: string) => {
     if (q1.includes(val)) {
       setQ1(q1.filter(v => v !== val));
-    } else if (q1.length < 3) {
+      if (q1.length - 1 > 0) setErrQ1('');
+    } else {
+      if (q1.length >= 3) {
+        setErrQ1('You can select up to 3 skin concerns.');
+        return;
+      }
       setQ1([...q1, val]);
+      setErrQ1('');
     }
   };
 
@@ -472,6 +520,86 @@ function QuizFormStep({
   const progressPercent = totalQuestions > 0 ? Math.round((answeredCount / totalQuestions) * 100) : 0;
 
   const divider = <div style={{ height: 1, backgroundColor: '#e8dfe3', marginBottom: 24 }} />;
+
+  /* ===== Scroll ke pertanyaan pertama yang kosong ===== */
+  const scrollToFirstEmpty = () => {
+    const targets: { el: HTMLElement | null; empty: boolean }[] = [
+      { el: q1Ref.current, empty: showSkin && q1.length === 0 },
+      { el: q2Ref.current, empty: showSkin && !q2 },
+      { el: q3Ref.current, empty: showSkin && !q3 },
+      { el: q4Ref.current, empty: showSkin && !q4 },
+      { el: toneRef.current, empty: showShade && !tone },
+      { el: undertoneRef.current, empty: showShade && !undertone },
+    ];
+    const first = targets.find(t => t.empty && t.el);
+    if (first?.el) {
+      first.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // fokus agar keyboard/reader langsung ke section
+      first.el.focus({ preventScroll: true });
+    }
+  };
+
+  const validateAll = (): boolean => {
+    let ok = true;
+
+    if (showSkin) {
+      if (q1.length === 0) {
+        setErrQ1('Please select at least one skin concern.');
+        ok = false;
+      } else {
+        setErrQ1('');
+      }
+      if (!q2) {
+        setErrQ2('This question is required.');
+        ok = false;
+      } else {
+        setErrQ2('');
+      }
+      if (!q3) {
+        setErrQ3('This question is required.');
+        ok = false;
+      } else {
+        setErrQ3('');
+      }
+      if (!q4) {
+        setErrQ4('This question is required.');
+        ok = false;
+      } else {
+        setErrQ4('');
+      }
+    }
+
+    if (showShade) {
+      if (!tone) {
+        setErrTone('This question is required.');
+        ok = false;
+      } else {
+        setErrTone('');
+      }
+      if (!undertone) {
+        setErrUndertone('This question is required.');
+        ok = false;
+      } else {
+        setErrUndertone('');
+      }
+    }
+
+    return ok;
+  };
+
+  const handleSubmitClick = () => {
+    setAttemptedSubmit(true);
+    const ok = validateAll();
+    if (!ok) {
+      // Scroll ke pertanyaan pertama yang masih kosong (setelah state error dirender)
+      window.setTimeout(scrollToFirstEmpty, 0);
+      return;
+    }
+    onSubmit({
+      ...(showSkin && { concerns: q1, reaction: [q2], environment: [q3], feeling: [q4] }),
+      ...(showShade && { tone: [tone], undertone: [undertone] }),
+    });
+  };
 
   return (
     <div className="rr-fade-up" style={{ backgroundColor: '#e5dce2', borderRadius: 10, maxHeight: 853, overflow: 'auto' }}>
@@ -520,43 +648,80 @@ function QuizFormStep({
         <div style={{ backgroundColor: '#fcfafb', borderRadius: 16, padding: '30px 32px' }}>
           {showSkin && (
             <>
-              <div style={{ marginBottom: 32 }}>
+              <div ref={q1Ref} tabIndex={-1} style={{ marginBottom: 32, outline: 'none' }}>
                 <QuestionHeader num="01" title="Which skin concerns would you most like to address?" sub="Select up to 3 of your top skin concerns." />
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginTop: 16 }}>
                   {skinConcerns.map(c => (
                     <OptionButton key={c} label={c} selected={q1.includes(c)} shape="check" fontSize={14} onClick={() => toggleQ1(c)} />
                   ))}
                 </div>
+                <FieldError message={errQ1} />
+                {attemptedSubmit && q1.length === 0 && !errQ1 && (
+                  <FieldError message="Please select at least one skin concern." />
+                )}
               </div>
               {divider}
 
-              <div style={{ marginBottom: 32 }}>
+              <div ref={q2Ref} tabIndex={-1} style={{ marginBottom: 32, outline: 'none' }}>
                 <QuestionHeader num="02" title="How does your skin react to new skincare products?" sub="Also consider how it reacts to extreme weather. Choose one option." />
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, marginTop: 16 }}>
                   {skinReactions.map(r => (
-                    <OptionButton key={r} label={r} selected={q2 === r} shape="radio" fontSize={13} onClick={() => setQ2(r)} />
+                    <OptionButton
+                      key={r}
+                      label={r}
+                      selected={q2 === r}
+                      shape="radio"
+                      fontSize={13}
+                      onClick={() => {
+                        setQ2(r);
+                        setErrQ2('');
+                      }}
+                    />
                   ))}
                 </div>
+                <FieldError message={errQ2} />
               </div>
               {divider}
 
-              <div style={{ marginBottom: 32 }}>
+              <div ref={q3Ref} tabIndex={-1} style={{ marginBottom: 32, outline: 'none' }}>
                 <QuestionHeader num="03" title="Where do you spend most of your time during the day?" sub="This helps us understand your skin's environment. Choose one option." />
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginTop: 16 }}>
                   {environments.map(e => (
-                    <OptionButton key={e} label={e} selected={q3 === e} shape="radio" fontSize={13} onClick={() => setQ3(e)} />
+                    <OptionButton
+                      key={e}
+                      label={e}
+                      selected={q3 === e}
+                      shape="radio"
+                      fontSize={13}
+                      onClick={() => {
+                        setQ3(e);
+                        setErrQ3('');
+                      }}
+                    />
                   ))}
                 </div>
+                <FieldError message={errQ3} />
               </div>
               {divider}
 
-              <div style={{ marginBottom: showShade ? 32 : 40 }}>
+              <div ref={q4Ref} tabIndex={-1} style={{ marginBottom: showShade ? 32 : 40, outline: 'none' }}>
                 <QuestionHeader num="04" title="How does your skin feel by midday without any products?" sub="Choose one option." />
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, marginTop: 16 }}>
                   {skinFeelings.map(f => (
-                    <OptionButton key={f} label={f} selected={q4 === f} shape="radio" fontSize={13} onClick={() => setQ4(f)} />
+                    <OptionButton
+                      key={f}
+                      label={f}
+                      selected={q4 === f}
+                      shape="radio"
+                      fontSize={13}
+                      onClick={() => {
+                        setQ4(f);
+                        setErrQ4('');
+                      }}
+                    />
                   ))}
                 </div>
+                <FieldError message={errQ4} />
               </div>
             </>
           )}
@@ -565,7 +730,7 @@ function QuizFormStep({
 
           {showShade && (
             <>
-              <div style={{ marginBottom: 32 }}>
+              <div ref={toneRef} tabIndex={-1} style={{ marginBottom: 32, outline: 'none' }}>
                 <QuestionHeader
                   num={String(shadeStart).padStart(2, '0')}
                   title="What is your skin tone?"
@@ -573,13 +738,24 @@ function QuizFormStep({
                 />
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginTop: 16 }}>
                   {skinTones.map(t => (
-                    <OptionButton key={t} label={t} selected={tone === t} shape="radio" fontSize={13} onClick={() => setTone(t)} />
+                    <OptionButton
+                      key={t}
+                      label={t}
+                      selected={tone === t}
+                      shape="radio"
+                      fontSize={13}
+                      onClick={() => {
+                        setTone(t);
+                        setErrTone('');
+                      }}
+                    />
                   ))}
                 </div>
+                <FieldError message={errTone} />
               </div>
               {divider}
 
-              <div style={{ marginBottom: 40 }}>
+              <div ref={undertoneRef} tabIndex={-1} style={{ marginBottom: 40, outline: 'none' }}>
                 <QuestionHeader
                   num={String(shadeStart + 1).padStart(2, '0')}
                   title="What is your skin's undertone?"
@@ -587,9 +763,20 @@ function QuizFormStep({
                 />
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginTop: 16 }}>
                   {undertones.map(u => (
-                    <OptionButton key={u} label={u} selected={undertone === u} shape="radio" fontSize={13} onClick={() => setUndertone(u)} />
+                    <OptionButton
+                      key={u}
+                      label={u}
+                      selected={undertone === u}
+                      shape="radio"
+                      fontSize={13}
+                      onClick={() => {
+                        setUndertone(u);
+                        setErrUndertone('');
+                      }}
+                    />
                   ))}
                 </div>
+                <FieldError message={errUndertone} />
               </div>
             </>
           )}
@@ -621,6 +808,24 @@ function QuizFormStep({
             </div>
           )}
 
+          {attemptedSubmit && !isComplete && (
+            <div
+              role="alert"
+              style={{
+                marginBottom: 16,
+                backgroundColor: '#fbeaec',
+                border: '1px solid #e7b3ba',
+                borderRadius: 8,
+                padding: '12px 16px',
+                fontFamily: "'Montserrat', sans-serif",
+                fontSize: 14,
+                color: '#8a2f3c',
+              }}
+            >
+              Please complete all required questions before continuing.
+            </div>
+          )}
+
           <div style={{ marginBottom: 18 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 13, color: '#6b5864' }}>
@@ -646,13 +851,8 @@ function QuizFormStep({
           <LoadingButton
             fullWidth
             isLoading={isSubmitting}
-            onClick={() =>
-              onSubmit({
-                ...(showSkin && { concerns: q1, reaction: [q2], environment: [q3], feeling: [q4] }),
-                ...(showShade && { tone: [tone], undertone: [undertone] }),
-              })
-            }
-            disabled={!isComplete}
+            onClick={handleSubmitClick}
+            disabled={isSubmitting}
             loadingText="Generating recommendations..."
             style={{
               height: 56,
