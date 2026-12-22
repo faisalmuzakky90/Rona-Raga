@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { useState, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
 import { PRODUCTS, Product } from '@/lib/products';
 import { filterProducts, getCategoryMap } from '@/lib/filterProducts';
 
 function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'skincare' }) {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const initialQuery = searchParams.get('q') || '';
   const subParam = searchParams.get('sub') || '';
   const source = searchParams.get('source') || '';
@@ -25,7 +26,7 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
   const categoryMap = getCategoryMap(categoryFilter);
   const filterGroups = Object.keys(categoryMap);
 
-  /* Fuzzy hanya aktif saat datang dari search bar (source=search) */
+  /* Fuzzy aktif kecuali datang dari brand/kategori */
   const { products: baseProducts, correctedQuery } = filterProducts({
     products: PRODUCTS,
     category: categoryFilter,
@@ -51,6 +52,12 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
     setOpenGroup('');
     setMaxPrice(1000000);
     setMinRating(0);
+  };
+
+  const handleResetFilters = () => {
+    resetAll();
+    setSortBy('default');
+    router.replace(categoryFilter ? `/categories/${categoryFilter}` : '/catalogue');
   };
 
   return (
@@ -346,7 +353,23 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
           {/* Product Grid */}
           {displayList.length === 0 ? (
             <div style={{ padding: '60px 0', textAlign: 'center', color: '#665b63', fontSize: 20 }}>
-              No products matched your filters.
+              <div style={{ marginBottom: 16 }}>No products matched your filters.</div>
+              <button
+                onClick={handleResetFilters}
+                style={{
+                  backgroundColor: '#6d3b47',
+                  color: '#fcfbfd',
+                  border: 'none',
+                  borderRadius: 8,
+                  padding: '10px 24px',
+                  fontFamily: "'Montserrat', sans-serif",
+                  fontWeight: 600,
+                  fontSize: 15,
+                  cursor: 'pointer',
+                }}
+              >
+                Reset filters
+              </button>
             </div>
           ) : (
             <div
@@ -370,7 +393,18 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
                   }}
                 >
                   <div style={{ position: 'relative', width: '100%', height: 220, marginBottom: 14 }}>
-                    <Image src={product.image} alt={product.name} fill style={{ objectFit: 'contain' }} />
+                    <Image
+                      src={product.image}
+                      alt={product.name}
+                      fill
+                      style={{ objectFit: 'contain' }}
+                      onError={e => {
+                        const target = e.currentTarget as HTMLImageElement;
+                        if (!target.src.endsWith('/images/product-img.png')) {
+                          target.src = '/images/product-img.png';
+                        }
+                      }}
+                    />
                   </div>
                   <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 22, color: '#1f181d' }}>
                     {product.brand}

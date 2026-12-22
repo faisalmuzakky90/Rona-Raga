@@ -2,13 +2,12 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/context/StoreContext';
 import { Spinner, useSafeRedirect, useToast } from '@/app/_components/StoreUX';
 import { isValidPhone, normalizePhoneForSave } from '@/lib/phone';
 
-/* ===== Validasi ===== */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function validateIdentifier(v: string): string {
@@ -73,11 +72,23 @@ function FieldError({ id, message }: { id?: string; message?: string }) {
   );
 }
 
+function useIsNarrow(bp = 1024) {
+  const [isNarrow, setIsNarrow] = useState(false);
+  useEffect(() => {
+    const check = () => setIsNarrow(window.innerWidth < bp);
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, [bp]);
+  return isNarrow;
+}
+
 export default function SignUpPage() {
   const router = useRouter();
   const { login } = useStore();
   const { toast } = useToast();
   const redirect = useSafeRedirect('/profile');
+  const isNarrow = useIsNarrow(1024);
 
   const [name, setName] = useState('');
   const [identifier, setIdentifier] = useState('');
@@ -103,12 +114,7 @@ export default function SignUpPage() {
       ? '/login'
       : `/login?redirect=${encodeURIComponent(redirect)}`;
 
-  const focusFirstInvalid = (errs: {
-    name: string;
-    id: string;
-    pw: string;
-    confirm: string;
-  }) => {
+  const focusFirstInvalid = (errs: { name: string; id: string; pw: string; confirm: string }) => {
     if (errs.name && nameRef.current) {
       nameRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
       nameRef.current.focus({ preventScroll: true });
@@ -175,13 +181,13 @@ export default function SignUpPage() {
 
   const inputStyle = (hasError: boolean): React.CSSProperties => ({
     width: '100%',
-    height: 70,
+    height: isNarrow ? 56 : 70,
     backgroundColor: '#fcfbfd',
     border: `3px solid ${hasError ? '#e7b3ba' : '#f4eff3'}`,
     borderRadius: 10,
     padding: '0 20px',
     fontFamily: "'Montserrat', sans-serif",
-    fontSize: 22,
+    fontSize: isNarrow ? 18 : 22,
     color: '#1f181d',
     outline: 'none',
     boxSizing: 'border-box',
@@ -197,9 +203,11 @@ export default function SignUpPage() {
         overflow: 'hidden',
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '88px',
+        justifyContent: isNarrow ? 'center' : 'space-between',
+        padding: isNarrow ? '24px 16px' : '88px',
         boxSizing: 'border-box',
+        flexDirection: isNarrow ? 'column' : 'row',
+        gap: isNarrow ? 24 : 0,
       }}
     >
       {/* ===== Left Glass Card ===== */}
@@ -210,13 +218,13 @@ export default function SignUpPage() {
           order: 1,
           position: 'relative',
           zIndex: 10,
-          width: 692,
+          width: isNarrow ? '100%' : 692,
           maxWidth: '100%',
           flexShrink: 0,
           backgroundColor: 'rgba(229, 220, 226, 0.85)',
           backdropFilter: 'blur(8px)',
           borderRadius: 10,
-          padding: '64px 58px 56px 58px',
+          padding: isNarrow ? '32px 24px' : '64px 58px 56px 58px',
           boxSizing: 'border-box',
         }}
       >
@@ -224,7 +232,7 @@ export default function SignUpPage() {
           style={{
             fontFamily: "'Playfair Display', serif",
             fontWeight: 700,
-            fontSize: 48,
+            fontSize: isNarrow ? 32 : 48,
             color: '#1f181d',
             margin: 0,
             marginBottom: 12,
@@ -236,7 +244,7 @@ export default function SignUpPage() {
           style={{
             fontFamily: "'Montserrat', sans-serif",
             fontWeight: 400,
-            fontSize: 22,
+            fontSize: isNarrow ? 16 : 22,
             color: '#1f181d',
             margin: 0,
             marginBottom: 32,
@@ -451,14 +459,14 @@ export default function SignUpPage() {
           className="rr-press"
           style={{
             width: '100%',
-            height: 80,
+            height: isNarrow ? 60 : 80,
             backgroundColor: '#e4be44',
             border: 'none',
-            borderRadius: 26,
+            borderRadius: isNarrow ? 20 : 26,
             cursor: submitting ? 'not-allowed' : 'pointer',
             fontFamily: "'Montserrat', sans-serif",
             fontWeight: 700,
-            fontSize: 32,
+            fontSize: isNarrow ? 22 : 32,
             color: '#1f181d',
             marginTop: 20,
             marginBottom: 20,
@@ -471,8 +479,8 @@ export default function SignUpPage() {
         >
           {submitting ? (
             <>
-              <Spinner size={28} color="#1f181d" thickness={3} label="Creating account" />
-              <span style={{ fontSize: 28 }}>Creating account...</span>
+              <Spinner size={isNarrow ? 22 : 28} color="#1f181d" thickness={3} label="Creating account" />
+              <span style={{ fontSize: isNarrow ? 20 : 28 }}>Creating account...</span>
             </>
           ) : (
             'Sign Up'
@@ -485,7 +493,7 @@ export default function SignUpPage() {
             textAlign: 'center',
             fontFamily: "'Montserrat', sans-serif",
             fontWeight: 600,
-            fontSize: 22,
+            fontSize: isNarrow ? 16 : 22,
             color: '#000000',
           }}
         >
@@ -496,38 +504,40 @@ export default function SignUpPage() {
         </div>
       </form>
 
-      {/* ===== Right Hero Image ===== */}
-      <div
-        style={{
-          order: 2,
-          flex: 1,
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-          paddingRight: 0,
-          pointerEvents: 'none',
-        }}
-      >
+      {/* ===== Right Hero Image (hidden on mobile) ===== */}
+      {!isNarrow && (
         <div
           style={{
-            position: 'relative',
-            width: 1000,
-            maxWidth: '200vw',
-            aspectRatio: '736 / 920',
-            overflow: 'hidden',
+            order: 2,
+            flex: 1,
+            minHeight: '100vh',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            paddingRight: 0,
+            pointerEvents: 'none',
           }}
         >
-          <Image
-            src="/images/Gambar-Login.png"
-            alt="Rona Raga Models"
-            fill
-            sizes="(max-width: 1200px) 180vw, 1000px"
-            style={{ objectFit: 'contain', objectPosition: 'center' }}
-            priority
-          />
+          <div
+            style={{
+              position: 'relative',
+              width: 1000,
+              maxWidth: '200vw',
+              aspectRatio: '736 / 920',
+              overflow: 'hidden',
+            }}
+          >
+            <Image
+              src="/images/Gambar-Login.png"
+              alt="Rona Raga Models"
+              fill
+              sizes="(max-width: 1200px) 180vw, 1000px"
+              style={{ objectFit: 'contain', objectPosition: 'center' }}
+              priority
+            />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

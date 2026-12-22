@@ -2,36 +2,33 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
-import { useStore, CartItem } from '@/context/StoreContext';
+import { useStore, CartItem, Address } from '@/context/StoreContext';
 import { formatRupiah } from '@/lib/products';
 import { Spinner, useStoredLogin } from '@/app/_components/StoreUX';
+import { PROVINCES, isValidPostalCode } from '@/lib/address';
+import { isValidPhone, normalizePhoneForSave } from '@/lib/phone';
 
 type CheckoutStep = 'delivery' | 'payment' | 'awaiting' | 'success';
 
 const PAYMENT_METHODS = [
-  { id: 'bca', name: 'BCA Virtual Account', desc: 'Instant verification · No payment fee', logo: '/images/pay-bca.png', group: 'Bank transfer' },
-  { id: 'bri', name: 'BRI Virtual Account', desc: 'Instant verification · No payment fee', logo: '/images/pay-bri.png', group: 'Bank transfer' },
-  { id: 'bni', name: 'BNI Virtual Account', desc: 'Instant verification · No payment fee', logo: '/images/pay-bni.png', group: 'Bank transfer' },
-  { id: 'mandiri', name: 'Mandiri Virtual Account', desc: 'Instant verification · No payment fee', logo: '/images/pay-mandiri.png', group: 'Bank transfer' },
-  { id: 'gopay', name: 'GoPay', desc: 'Instant e-wallet payment · No payment fee', logo: '/images/pay-gopay.png', group: 'E-Wallet' },
-  { id: 'ovo', name: 'OVO', desc: 'Instant e-wallet payment · No payment fee', logo: '/images/pay-ovo.png', group: 'E-Wallet' },
-  { id: 'spay', name: 'ShopeePay', desc: 'Instant e-wallet payment · No payment fee', logo: '/images/pay-spay.png', group: 'E-Wallet' },
+  { id: 'bca', name: 'BCA Virtual Account', desc: 'Instant verification · No payment fee', logo: '/images/pay-bca.png' },
+  { id: 'bri', name: 'BRI Virtual Account', desc: 'Instant verification · No payment fee', logo: '/images/pay-bri.png' },
+  { id: 'bni', name: 'BNI Virtual Account', desc: 'Instant verification · No payment fee', logo: '/images/pay-bni.png' },
+  { id: 'mandiri', name: 'Mandiri Virtual Account', desc: 'Instant verification · No payment fee', logo: '/images/pay-mandiri.png' },
+  { id: 'gopay', name: 'GoPay', desc: 'Instant e-wallet payment · No payment fee', logo: '/images/pay-gopay.png' },
+  { id: 'ovo', name: 'OVO', desc: 'Instant e-wallet payment · No payment fee', logo: '/images/pay-ovo.png' },
+  { id: 'spay', name: 'ShopeePay', desc: 'Instant e-wallet payment · No payment fee', logo: '/images/pay-spay.png' },
 ];
 
-/* ============================================================
-   Pengaturan & fungsi bantu
-   ============================================================ */
-const SHIPPING_FEE = 18000; // ongkir tetap (demo)
+const SHIPPING_FEE = 18000;
 const TZ = 'Asia/Jakarta';
 
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86400000);
-
 const formatDate = (d: Date) =>
   d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ });
-
 const formatTime = (d: Date) =>
   d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TZ });
 
@@ -64,21 +61,41 @@ interface PlacedOrder {
   totalQty: number;
   shipping: number;
   total: number;
+  address?: Address;
 }
+
+const emptyAddrForm = {
+  recipientName: '',
+  phone: '',
+  street: '',
+  kelurahan: '',
+  kecamatan: '',
+  city: '',
+  province: '',
+  postalCode: '',
+  label: 'Home' as 'Home' | 'Office' | 'Other',
+  notes: '',
+};
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, user, clearSelectedItems, removeItem, isLoggedIn } = useStore();
+  const {
+    cart,
+    user,
+    clearSelectedItems,
+    removeItem,
+    isLoggedIn,
+    addresses,
+    selectedAddressId,
+    addAddress,
+    selectAddress,
+  } = useStore();
   const storedLogin = useStoredLogin();
   const [step, setStep] = useState<CheckoutStep>('delivery');
   const [selectedPaymentId, setSelectedPaymentId] = useState('bca');
   const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
   const selectedPayment = PAYMENT_METHODS.find(p => p.id === selectedPaymentId) || PAYMENT_METHODS[0];
 
-  /* ===== Guard login =====
-     - `authChecked`: false saat server render / belum hydrate (storedLogin === null)
-     - `authed`: true jika context atau localStorage menyatakan sudah login
-     - Jika sudah dicek tapi belum login → redirect ke /login?redirect=/checkout */
   const authChecked = storedLogin !== null;
   const authed = isLoggedIn || storedLogin === true;
 
@@ -88,7 +105,6 @@ export default function CheckoutPage() {
     }
   }, [authChecked, authed, router]);
 
-  /* ===== Data keranjang (live) ===== */
   const selectedItems = cart.filter(c => c.selected);
   const orderItems = selectedItems.length > 0 ? selectedItems : cart;
 
@@ -108,14 +124,69 @@ export default function CheckoutPage() {
   const isEmpty = !locked && orderItems.length === 0;
 
   const [today, setToday] = useState<Date | null>(null);
-  useEffect(() => {
-    setToday(new Date());
-  }, []);
+  useEffect(() => setToday(new Date()), []);
   const estArrival = lockedOrder
     ? lockedOrder.arrival
     : today
       ? formatDateRange(addDays(today, 3), addDays(today, 5))
       : '';
+
+  /* ===== Alamat ===== */
+  const selectedAddress = addresses.find(a => a.id === selectedAddressId) || addresses[0] || null;
+  const [showAddressForm, setShowAddressForm] = useState(false);
+  const [addrForm, setAddrForm] = useState({ ...emptyAddrForm });
+  const [addrErrors, setAddrErrors] = useState<Record<string, string>>({});
+  const addrFormRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (addresses.length === 0) {
+      setShowAddressForm(true);
+      setAddrForm(f => ({
+        ...f,
+        recipientName: f.recipientName || user.name || '',
+        phone: f.phone || user.phone || '',
+      }));
+    }
+  }, [addresses.length, user.name, user.phone]);
+
+  const validateAddress = (): Record<string, string> => {
+    const e: Record<string, string> = {};
+    if (!addrForm.recipientName.trim()) e.recipientName = 'Recipient name is required.';
+    if (!addrForm.phone.trim()) e.phone = 'Phone number is required.';
+    else if (!isValidPhone(addrForm.phone)) e.phone = 'Please enter a valid phone number (e.g. +62 812 3456 7890).';
+    if (!addrForm.street.trim()) e.street = 'Street address is required.';
+    if (!addrForm.kelurahan.trim()) e.kelurahan = 'Kelurahan / Desa is required.';
+    if (!addrForm.kecamatan.trim()) e.kecamatan = 'Kecamatan is required.';
+    if (!addrForm.city.trim()) e.city = 'City / Regency is required.';
+    if (!addrForm.province.trim()) e.province = 'Province is required.';
+    if (!isValidPostalCode(addrForm.postalCode)) e.postalCode = 'Postal code must be 5 digits.';
+    return e;
+  };
+
+  const handleSaveAddress = () => {
+    const e = validateAddress();
+    setAddrErrors(e);
+    if (Object.keys(e).length > 0) return;
+
+    const newAddr = addAddress({
+      ...addrForm,
+      phone: normalizePhoneForSave(addrForm.phone),
+    });
+    selectAddress(newAddr.id);
+    setShowAddressForm(false);
+    setAddrErrors({});
+  };
+
+  const handleContinueToPayment = () => {
+    if (!selectedAddress) {
+      setShowAddressForm(true);
+      window.setTimeout(() => {
+        addrFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 0);
+      return;
+    }
+    setStep('payment');
+  };
 
   const handlePlaceOrder = () => {
     const placedAt = new Date();
@@ -129,6 +200,7 @@ export default function CheckoutPage() {
       totalQty: liveQty,
       shipping: liveShipping,
       total: liveTotal,
+      address: selectedAddress || undefined,
     });
     setStep('awaiting');
   };
@@ -137,7 +209,7 @@ export default function CheckoutPage() {
     if (selectedItems.length > 0) {
       clearSelectedItems();
     } else {
-      orderItems.forEach(i => removeItem(i.id));
+      orderItems.forEach(i => removeItem(i.id, i.shade));
     }
     setStep('success');
   };
@@ -176,37 +248,20 @@ export default function CheckoutPage() {
     </div>
   );
 
-  /* ===== Render loading / redirect state =====
-     - Belum dicek (server): tampilkan spinner
-     - Sudah dicek & belum login: tampilkan spinner sambil menunggu redirect */
   if (!authChecked || !authed) {
     return (
       <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#fcfbfd' }}>
         <StoreSidebar activePage="home" />
-
         <div style={{ marginLeft: 360, flex: 1, display: 'flex', flexDirection: 'column' }}>
           <StoreHeader placeholder="Search beauty products" />
-
-          <main
-            style={{
-              marginTop: 151,
-              padding: '36px 60px 80px 60px',
-              flex: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
+          <main style={{ marginTop: 151, padding: '36px 60px 80px 60px', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
               <Spinner size={42} label="Checking login status" />
               <span style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 15, color: '#665b63' }}>
-                {authChecked && !authed
-                  ? 'Redirecting to login...'
-                  : 'Checking login status...'}
+                {authChecked && !authed ? 'Redirecting to login...' : 'Checking login status...'}
               </span>
             </div>
           </main>
-
           <StoreFooter />
         </div>
       </div>
@@ -221,7 +276,6 @@ export default function CheckoutPage() {
         <StoreHeader placeholder="Search beauty products" />
 
         <main style={{ marginTop: 151, padding: '36px 60px 80px 60px', flex: 1 }}>
-          {/* Breadcrumb */}
           <div style={{ fontSize: 15, color: '#665b63', marginBottom: 16 }}>
             <Link href="/" style={{ color: 'inherit', textDecoration: 'none' }}>Home</Link> /{' '}
             {step === 'delivery' && (
@@ -238,7 +292,6 @@ export default function CheckoutPage() {
             {step === 'success' && 'Checkout / Payment confirmation'}
           </div>
 
-          {/* Keranjang kosong */}
           {isEmpty && (
             <div style={{ textAlign: 'center', padding: '80px 0' }}>
               <h1 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 40, margin: '0 0 12px 0' }}>
@@ -277,16 +330,215 @@ export default function CheckoutPage() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 380px', gap: 28, alignItems: 'start' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                  {/* Delivery address */}
                   <div style={{ border: '1px solid #e5dce2', borderRadius: 10, padding: 24, backgroundColor: '#fcfbfd' }}>
-                    <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 12 }}>Delivery address</div>
-                    <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>{user.name} · {user.phone}</div>
-                    <div style={{ fontSize: 14, color: '#665b63', lineHeight: 1.5 }}>
-                      Jl. Melati No. 12, Kebayoran Baru
-                      <br />
-                      South Jakarta, DKI Jakarta 12160, Indonesia
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 12, flexWrap: 'wrap' }}>
+                      <div style={{ fontWeight: 700, fontSize: 18 }}>Delivery address</div>
+                      {addresses.length > 0 && !showAddressForm && (
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <Link
+                            href="/profile/addresses"
+                            style={{
+                              backgroundColor: 'transparent',
+                              color: '#6d3b47',
+                              border: '1px solid #d9ccd3',
+                              borderRadius: 8,
+                              padding: '6px 14px',
+                              fontFamily: "'Montserrat', sans-serif",
+                              fontWeight: 600,
+                              fontSize: 13,
+                              textDecoration: 'none',
+                            }}
+                          >
+                            Change address
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAddrForm({ ...emptyAddrForm, recipientName: user.name || '', phone: user.phone || '' });
+                              setAddrErrors({});
+                              setShowAddressForm(true);
+                            }}
+                            style={{
+                              backgroundColor: '#6d3b47',
+                              color: '#fcfbfd',
+                              border: 'none',
+                              borderRadius: 8,
+                              padding: '6px 14px',
+                              fontFamily: "'Montserrat', sans-serif",
+                              fontWeight: 600,
+                              fontSize: 13,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Add new address
+                          </button>
+                        </div>
+                      )}
                     </div>
+
+                    {addresses.length > 0 && !showAddressForm && selectedAddress ? (
+                      <>
+                        <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>
+                          {selectedAddress.recipientName} · {selectedAddress.phone}
+                        </div>
+                        <div style={{ fontSize: 14, color: '#665b63', lineHeight: 1.5 }}>
+                          {selectedAddress.street}
+                          <br />
+                          {selectedAddress.kelurahan}, {selectedAddress.kecamatan}, {selectedAddress.city}
+                          <br />
+                          {selectedAddress.province} {selectedAddress.postalCode}
+                          {selectedAddress.notes ? <><br />Notes: {selectedAddress.notes}</> : null}
+                        </div>
+                      </>
+                    ) : (
+                      <div ref={addrFormRef}>
+                        {addresses.length === 0 && (
+                          <div style={{ fontSize: 14, color: '#665b63', marginBottom: 16 }}>
+                            You haven&apos;t saved an address yet. Please add one to continue.
+                          </div>
+                        )}
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px 18px' }}>
+                          {[
+                            { key: 'recipientName', label: 'Recipient name', placeholder: 'Full name' },
+                            { key: 'phone', label: 'Phone number', placeholder: '+62 812 3456 7890' },
+                            { key: 'street', label: 'Street address', placeholder: 'Street, number, RT/RW, landmark', span: 2 },
+                            { key: 'kelurahan', label: 'Kelurahan / Desa', placeholder: 'Kelurahan / Desa' },
+                            { key: 'kecamatan', label: 'Kecamatan', placeholder: 'Kecamatan' },
+                            { key: 'city', label: 'City / Regency', placeholder: 'Kota / Kabupaten' },
+                            { key: 'postalCode', label: 'Postal code', placeholder: '12345' },
+                          ].map(f => (
+                            <div key={f.key} style={{ gridColumn: f.span === 2 ? '1 / -1' : undefined }}>
+                              <label style={{ fontSize: 13, color: '#665b63', marginBottom: 5, display: 'block' }}>{f.label}</label>
+                              <input
+                                type="text"
+                                value={(addrForm as any)[f.key]}
+                                onChange={e => {
+                                  setAddrForm(prev => ({ ...prev, [f.key]: e.target.value }));
+                                  if (addrErrors[f.key]) setAddrErrors(prev => ({ ...prev, [f.key]: '' }));
+                                }}
+                                placeholder={f.placeholder}
+                                style={{
+                                  width: '100%',
+                                  height: 42,
+                                  border: `1px solid ${addrErrors[f.key] ? '#e7b3ba' : '#d9ccd3'}`,
+                                  borderRadius: 8,
+                                  padding: '0 12px',
+                                  fontFamily: "'Montserrat', sans-serif",
+                                  fontSize: 14,
+                                  color: '#1f181d',
+                                  boxSizing: 'border-box',
+                                }}
+                              />
+                              {addrErrors[f.key] && (
+                                <div style={{ marginTop: 5, fontSize: 12, color: '#a63d4b' }}>{addrErrors[f.key]}</div>
+                              )}
+                            </div>
+                          ))}
+
+                          <div>
+                            <label style={{ fontSize: 13, color: '#665b63', marginBottom: 5, display: 'block' }}>Province</label>
+                            <select
+                              value={addrForm.province}
+                              onChange={e => {
+                                setAddrForm(prev => ({ ...prev, province: e.target.value }));
+                                if (addrErrors.province) setAddrErrors(prev => ({ ...prev, province: '' }));
+                              }}
+                              style={{
+                                width: '100%',
+                                height: 42,
+                                border: `1px solid ${addrErrors.province ? '#e7b3ba' : '#d9ccd3'}`,
+                                borderRadius: 8,
+                                padding: '0 12px',
+                                fontFamily: "'Montserrat', sans-serif",
+                                fontSize: 14,
+                                color: '#1f181d',
+                                backgroundColor: '#fcfbfd',
+                                boxSizing: 'border-box',
+                              }}
+                            >
+                              <option value="">Select province</option>
+                              {PROVINCES.map(p => (
+                                <option key={p} value={p}>{p}</option>
+                              ))}
+                            </select>
+                            {addrErrors.province && (
+                              <div style={{ marginTop: 5, fontSize: 12, color: '#a63d4b' }}>{addrErrors.province}</div>
+                            )}
+                          </div>
+
+                          <div>
+                            <label style={{ fontSize: 13, color: '#665b63', marginBottom: 5, display: 'block' }}>Label</label>
+                            <select
+                              value={addrForm.label}
+                              onChange={e => setAddrForm(prev => ({ ...prev, label: e.target.value as 'Home' | 'Office' | 'Other' }))}
+                              style={{
+                                width: '100%',
+                                height: 42,
+                                border: '1px solid #d9ccd3',
+                                borderRadius: 8,
+                                padding: '0 12px',
+                                fontFamily: "'Montserrat', sans-serif",
+                                fontSize: 14,
+                                color: '#1f181d',
+                                backgroundColor: '#fcfbfd',
+                                boxSizing: 'border-box',
+                              }}
+                            >
+                              <option value="Home">Home</option>
+                              <option value="Office">Office</option>
+                              <option value="Other">Other</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+                          <button
+                            type="button"
+                            onClick={handleSaveAddress}
+                            style={{
+                              backgroundColor: '#6d3b47',
+                              color: '#fcfbfd',
+                              border: 'none',
+                              borderRadius: 8,
+                              padding: '10px 20px',
+                              fontFamily: "'Montserrat', sans-serif",
+                              fontWeight: 600,
+                              fontSize: 14,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Save address
+                          </button>
+                          {addresses.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowAddressForm(false);
+                                setAddrErrors({});
+                              }}
+                              style={{
+                                backgroundColor: 'transparent',
+                                color: '#6d3b47',
+                                border: '1px solid #d9ccd3',
+                                borderRadius: 8,
+                                padding: '10px 20px',
+                                fontFamily: "'Montserrat', sans-serif",
+                                fontWeight: 600,
+                                fontSize: 14,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
+                  {/* Your order */}
                   <div style={{ border: '1px solid #e5dce2', borderRadius: 10, padding: 24, backgroundColor: '#fcfbfd' }}>
                     <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 16 }}>
                       Your order · {totalQty} items
@@ -312,6 +564,7 @@ export default function CheckoutPage() {
                     </div>
                   </div>
 
+                  {/* Shipping method */}
                   <div style={{ border: '1px solid #e5dce2', borderRadius: 10, padding: 24, backgroundColor: '#f4eff3' }}>
                     <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 10 }}>Shipping method</div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
@@ -319,7 +572,6 @@ export default function CheckoutPage() {
                       <span style={{ fontWeight: 700, fontSize: 16, color: '#6d3b47' }}>{formatRupiah(shipping)}</span>
                     </div>
                     <div style={{ fontSize: 13, color: '#665b63' }}>Estimated arrival: {estArrival}</div>
-                    <div style={{ fontSize: 12, color: '#8c8484', marginTop: 4 }}>Tracked delivery to your selected address.</div>
                   </div>
                 </div>
 
@@ -346,7 +598,7 @@ export default function CheckoutPage() {
                     </div>
                     <div style={{ fontSize: 12, color: '#665b63', marginBottom: 18 }}>All amounts are in Indonesian Rupiah.</div>
                     <button
-                      onClick={() => setStep('payment')}
+                      onClick={handleContinueToPayment}
                       style={{
                         width: '100%',
                         height: 48,
@@ -448,28 +700,12 @@ export default function CheckoutPage() {
                     </div>
                   </div>
 
-                  <div style={{ border: '1px solid #e5dce2', borderRadius: 10, padding: 24, backgroundColor: '#f4eff3' }}>
-                    <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 16 }}>How it works</div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: 14 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ fontWeight: 600 }}>1. Place your order</span>
-                        <span style={{ color: '#665b63' }}>Get a demo virtual account number.</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ fontWeight: 600 }}>2. Complete the transfer</span>
-                        <span style={{ color: '#665b63' }}>Follow the bank transfer instructions.</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ fontWeight: 600 }}>3. Receive your confirmation</span>
-                        <span style={{ color: '#665b63' }}>Preview a successful payment in this demo.</span>
-                      </div>
-                    </div>
-                  </div>
-
                   <div style={{ border: '1px solid #e5dce2', borderRadius: 10, padding: 24, backgroundColor: '#fcfbfd' }}>
-                    <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 6 }}>Delivering to {user.name}</div>
+                    <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 6 }}>Delivering to {selectedAddress?.recipientName || user.name}</div>
                     <div style={{ fontSize: 13, color: '#665b63', marginBottom: 10 }}>
-                      South Jakarta · Standard delivery · {estArrival}
+                      {selectedAddress
+                        ? `${selectedAddress.city} · Standard delivery · ${estArrival}`
+                        : `Standard delivery · ${estArrival}`}
                     </div>
                     <div style={{ fontSize: 14, fontWeight: 600 }}>
                       {displayItems.length <= 1
@@ -589,25 +825,6 @@ export default function CheckoutPage() {
                     </div>
                     <div style={{ fontSize: 13, color: '#1f181d' }}>Example deadline: {placedOrder?.deadline}</div>
                   </div>
-
-                  <div style={{ border: '1px solid #e5dce2', borderRadius: 10, padding: 24, backgroundColor: '#f4eff3' }}>
-                    <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 16 }}>How to complete a bank transfer</div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                      {[
-                        { num: '01', title: 'Open your banking app', desc: 'Go to Transfer, then choose Virtual Account.' },
-                        { num: '02', title: 'Enter the virtual account number', desc: 'Check the recipient and total before confirming.' },
-                        { num: '03', title: 'Complete your payment', desc: 'Your payment status will update after verification.' },
-                      ].map(i => (
-                        <div key={i.num} style={{ display: 'flex', gap: 14 }}>
-                          <span style={{ fontWeight: 700, color: '#6d3b47' }}>{i.num}</span>
-                          <div>
-                            <div style={{ fontWeight: 600, fontSize: 15 }}>{i.title}</div>
-                            <div style={{ fontSize: 13, color: '#665b63' }}>{i.desc}</div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -630,7 +847,6 @@ export default function CheckoutPage() {
                       <span style={{ fontWeight: 700, fontSize: 20 }}>Total</span>
                       <span style={{ fontWeight: 700, fontSize: 22, color: '#6d3b47' }}>{formatRupiah(total)}</span>
                     </div>
-                    <div style={{ fontSize: 12, color: '#665b63' }}>All amounts are in Indonesian Rupiah.</div>
                   </div>
 
                   <div style={{ border: '1px solid #e5dce2', borderRadius: 10, padding: 24, backgroundColor: '#e5dce2' }}>
@@ -692,19 +908,12 @@ export default function CheckoutPage() {
                   Your next favorites are on their way.
                 </h1>
                 <p style={{ fontSize: 18, color: '#1f181d', margin: '0 0 16px 0' }}>
-                  Thank you, {user.name.split(' ')[0]}. Your demo order has been successfully confirmed.
+                  Thank you, {(selectedAddress?.recipientName || user.name).split(' ')[0] || 'there'}. Your demo order has been successfully confirmed.
                 </p>
                 <div style={{ fontSize: 14, color: '#665b63' }}>
                   Demo completed · No money was charged and no real order was placed.
                 </div>
               </div>
-
-              <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 30, margin: '0 0 6px 0' }}>
-                A little beauty, coming your way
-              </h2>
-              <p style={{ fontSize: 15, color: '#665b63', margin: '0 0 24px 0' }}>
-                Order placed: {placedOrder?.placedDate} · Paid with {selectedPayment.name}
-              </p>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 380px', gap: 28, alignItems: 'start' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -731,15 +940,19 @@ export default function CheckoutPage() {
                     </div>
                   </div>
 
-                  <div style={{ border: '1px solid #e5dce2', borderRadius: 10, padding: 24, backgroundColor: '#fcfbfd' }}>
-                    <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 8 }}>Delivering to {user.name}</div>
-                    <div style={{ fontSize: 14, color: '#665b63', marginBottom: 6 }}>
-                      Jl. Melati No. 12, Kebayoran Baru, South Jakarta
+                  {selectedAddress && (
+                    <div style={{ border: '1px solid #e5dce2', borderRadius: 10, padding: 24, backgroundColor: '#fcfbfd' }}>
+                      <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 8 }}>
+                        Delivering to {selectedAddress.recipientName}
+                      </div>
+                      <div style={{ fontSize: 14, color: '#665b63', marginBottom: 6 }}>
+                        {selectedAddress.street}, {selectedAddress.kelurahan}, {selectedAddress.kecamatan}, {selectedAddress.city}
+                      </div>
+                      <div style={{ fontSize: 14, color: '#665b63' }}>
+                        {selectedAddress.province} {selectedAddress.postalCode} · Standard delivery · Estimated arrival: {estArrival}
+                      </div>
                     </div>
-                    <div style={{ fontSize: 14, color: '#665b63' }}>
-                      Standard delivery · Estimated arrival: {estArrival}
-                    </div>
-                  </div>
+                  )}
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -762,40 +975,13 @@ export default function CheckoutPage() {
                       <span style={{ fontWeight: 700, fontSize: 20 }}>Total</span>
                       <span style={{ fontWeight: 700, fontSize: 22, color: '#6d3b47' }}>{formatRupiah(total)}</span>
                     </div>
-                    <div style={{ fontSize: 12, color: '#665b63' }}>All amounts are in Indonesian Rupiah.</div>
                   </div>
 
-                  <Link
-                    href="/"
-                    style={{
-                      display: 'block',
-                      textAlign: 'center',
-                      backgroundColor: '#6d3b47',
-                      color: '#fcfbfd',
-                      borderRadius: 8,
-                      padding: '15px 0',
-                      fontWeight: 600,
-                      fontSize: 16,
-                      textDecoration: 'none',
-                    }}
-                  >
+                  <Link href="/" style={{ display: 'block', textAlign: 'center', backgroundColor: '#6d3b47', color: '#fcfbfd', borderRadius: 8, padding: '15px 0', fontWeight: 600, fontSize: 16, textDecoration: 'none' }}>
                     Continue shopping
                   </Link>
-                  <Link
-                    href="/profile"
-                    style={{
-                      display: 'block',
-                      textAlign: 'center',
-                      border: '1px solid #d9ccd3',
-                      color: '#6d3b47',
-                      borderRadius: 8,
-                      padding: '15px 0',
-                      fontWeight: 600,
-                      fontSize: 16,
-                      textDecoration: 'none',
-                    }}
-                  >
-                    Back to my profile
+                  <Link href="/profile/orders" style={{ display: 'block', textAlign: 'center', border: '1px solid #d9ccd3', color: '#6d3b47', borderRadius: 8, padding: '15px 0', fontWeight: 600, fontSize: 16, textDecoration: 'none' }}>
+                    View my orders
                   </Link>
                 </div>
               </div>

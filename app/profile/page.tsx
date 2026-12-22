@@ -137,6 +137,7 @@ export default function MyProfilePage() {
         <StoreHeader placeholder="Search beauty products" />
 
         <main style={{ marginTop: 151, padding: '36px 60px 80px 60px', flex: 1 }}>
+          {/* Breadcrumb */}
           <div style={{ fontSize: 16, color: '#665b63', marginBottom: 18 }}>
             <Link href="/" style={{ color: 'inherit', textDecoration: 'none' }}>Home</Link> / My account / Profile
           </div>
@@ -178,12 +179,37 @@ export default function MyProfilePage() {
                 backgroundColor: '#fcfbfd',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 12, flexWrap: 'wrap' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: 6,
+                  gap: 12,
+                  flexWrap: 'wrap',
+                }}
+              >
                 <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 28, margin: 0 }}>
                   Personal information
                 </h2>
                 {!editing && (
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <Link
+                      href="/profile/orders"
+                      style={{
+                        backgroundColor: 'transparent',
+                        border: '1px solid #d9ccd3',
+                        borderRadius: 8,
+                        padding: '8px 16px',
+                        fontFamily: "'Montserrat', sans-serif",
+                        fontWeight: 600,
+                        fontSize: 13,
+                        color: '#6d3b47',
+                        textDecoration: 'none',
+                      }}
+                    >
+                      My orders
+                    </Link>
                     <button
                       onClick={handleStartEdit}
                       style={{
@@ -224,6 +250,7 @@ export default function MyProfilePage() {
               </p>
 
               {!editing ? (
+                /* ===== VIEW MODE ===== */
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '28px 32px' }}>
                   <div>
                     <div style={{ fontSize: 14, color: '#665b63', marginBottom: 6 }}>Full name</div>
@@ -251,6 +278,7 @@ export default function MyProfilePage() {
                   </div>
                 </div>
               ) : (
+                /* ===== EDIT MODE ===== */
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px 24px' }}>
                   <div>
                     <label style={{ fontSize: 14, color: '#665b63', marginBottom: 6, display: 'block' }}>

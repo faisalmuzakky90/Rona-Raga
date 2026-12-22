@@ -24,6 +24,20 @@ export interface UserProfile {
   memberSince: string;
 }
 
+export interface Address {
+  id: string;
+  recipientName: string;
+  phone: string;
+  street: string;
+  kelurahan: string;
+  kecamatan: string;
+  city: string;
+  province: string;
+  postalCode: string;
+  label: 'Home' | 'Office' | 'Other';
+  notes?: string;
+}
+
 export interface QuizRecommendation {
   name: string;
   brand: string;
@@ -76,6 +90,7 @@ export interface Order {
   shipping: number;
   paymentFee: number;
   total: number;
+  address?: Address;
 }
 
 export const SHIPPING_FEE = 18000;
@@ -87,10 +102,19 @@ interface StoreContextType {
   logout: () => void;
   deleteAccount: () => void;
   updateUserProfile: (data: Partial<UserProfile>) => void;
+
+  addresses: Address[];
+  selectedAddressId: string;
+  addAddress: (addr: Omit<Address, 'id'>) => Address;
+  updateAddress: (id: string, data: Partial<Address>) => void;
+  removeAddress: (id: string) => void;
+  selectAddress: (id: string) => void;
+
   cart: CartItem[];
   addToCart: (item: Omit<CartItem, 'selected'>) => void;
   updateQty: (id: string, delta: number, shade?: string) => void;
   removeItem: (id: string, shade?: string) => void;
+  restoreItem: (item: CartItem) => void;
   toggleSelect: (id: string, shade?: string) => void;
   toggleSelectAll: (checked: boolean) => void;
   clearSelectedItems: () => void;
@@ -99,10 +123,13 @@ interface StoreContextType {
   shipping: number;
   paymentFee: number;
   total: number;
-  placeOrder: (paymentMethod?: string) => Order | null;
+  placeOrder: (paymentMethod?: string, address?: Address) => Order | null;
   lastOrder: Order | null;
+  orders: Order[];
+
   beautyProfile: BeautyProfileData;
   updateBeautyProfile: (data: Partial<BeautyProfileData>) => void;
+
   searchQuery: string;
   setSearchQuery: (q: string) => void;
 }
@@ -115,33 +142,6 @@ const EMPTY_USER: UserProfile = {
   gender: '',
   memberSince: '',
 };
-
-const DEFAULT_CART: CartItem[] = [
-  {
-    id: 'timephoria-navi-1',
-    brand: 'TIMEPHORIA',
-    name: 'Navi Eyeshadow Palette',
-    shade: '001 Abyss',
-    price: 149250,
-    originalPrice: 199000,
-    discount: '-25%',
-    qty: 1,
-    selected: false,
-    image: '/images/navi-eyeshadow-new.jpeg',
-  },
-  {
-    id: 'timephoria-navi-2',
-    brand: 'TIMEPHORIA',
-    name: 'Navi Eyeshadow Palette',
-    shade: '001 Abyss',
-    price: 149250,
-    originalPrice: 199000,
-    discount: '-25%',
-    qty: 1,
-    selected: false,
-    image: '/images/navi-eyeshadow-new.jpeg',
-  },
-];
 
 const DEFAULT_BEAUTY_PROFILE: BeautyProfileData = {
   concerns: [],
@@ -156,15 +156,17 @@ const DEFAULT_BEAUTY_PROFILE: BeautyProfileData = {
   shadeResult: undefined,
 };
 
-/* ===== Key localStorage global (sesi login) ===== */
+/* ===== Key localStorage ===== */
 const LS_AUTH = 'rr_logged_in';
 const LS_USER = 'rr_user';
 
-/* ===== Key localStorage per akun ===== */
 const keyBeauty = (id: string) => `rr_beauty_profile_${id}`;
 const keyCart = (id: string) => `rr_cart_${id}`;
 const keyOrder = (id: string) => `rr_last_order_${id}`;
+const keyOrders = (id: string) => `rr_orders_${id}`;
 const keyProfile = (id: string) => `rr_profile_${id}`;
+const keyAddresses = (id: string) => `rr_addresses_${id}`;
+const keySelectedAddress = (id: string) => `rr_selected_address_${id}`;
 
 const normalizeId = (s: string) => s.trim().toLowerCase();
 
@@ -180,10 +182,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [beautyProfile, setBeautyProfile] = useState<BeautyProfileData>(DEFAULT_BEAUTY_PROFILE);
   const [lastOrder, setLastOrder] = useState<Order | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [hydrated, setHydrated] = useState(false);
 
-  /* ===== Load sesi login global saat mount ===== */
+  /* ===== Load sesi login global ===== */
   useEffect(() => {
     try {
       const savedAuth = localStorage.getItem(LS_AUTH);
@@ -201,12 +206,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setCart([]);
         setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
         setLastOrder(null);
+        setOrders([]);
+        setAddresses([]);
+        setSelectedAddressId('');
       }
     } catch {}
     setHydrated(true);
   }, []);
 
-  /* ===== Load data per akun ketika accountId berubah ===== */
+  /* ===== Load data per akun ===== */
   useEffect(() => {
     if (!hydrated) return;
 
@@ -215,6 +223,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setCart([]);
       setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
       setLastOrder(null);
+      setOrders([]);
+      setAddresses([]);
+      setSelectedAddressId('');
       return;
     }
 
@@ -239,6 +250,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const savedBeauty = localStorage.getItem(keyBeauty(accountId));
       const savedCart = localStorage.getItem(keyCart(accountId));
       const savedOrder = localStorage.getItem(keyOrder(accountId));
+      const savedOrders = localStorage.getItem(keyOrders(accountId));
+      const savedAddresses = localStorage.getItem(keyAddresses(accountId));
+      const savedSelectedAddr = localStorage.getItem(keySelectedAddress(accountId));
 
       setCart(savedCart ? JSON.parse(savedCart) : []);
       if (savedBeauty) {
@@ -248,27 +262,48 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
       }
       setLastOrder(savedOrder ? JSON.parse(savedOrder) : null);
+      setOrders(savedOrders ? JSON.parse(savedOrders) : []);
+
+      const parsedAddresses: Address[] = savedAddresses ? JSON.parse(savedAddresses) : [];
+      setAddresses(parsedAddresses);
+      if (savedSelectedAddr && parsedAddresses.some(a => a.id === savedSelectedAddr)) {
+        setSelectedAddressId(savedSelectedAddr);
+      } else if (parsedAddresses.length > 0) {
+        setSelectedAddressId(parsedAddresses[0].id);
+      } else {
+        setSelectedAddressId('');
+      }
     } catch {
       setCart([]);
       setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
       setLastOrder(null);
+      setOrders([]);
+      setAddresses([]);
+      setSelectedAddressId('');
     }
   }, [accountId, hydrated]);
 
-  /* ===== Simpan data per akun saat berubah ===== */
+  /* ===== Simpan data per akun ===== */
   useEffect(() => {
     if (!hydrated || !accountId) return;
     try {
       localStorage.setItem(keyBeauty(accountId), JSON.stringify(beautyProfile));
       localStorage.setItem(keyCart(accountId), JSON.stringify(cart));
       localStorage.setItem(keyProfile(accountId), JSON.stringify(user));
+      localStorage.setItem(keyOrders(accountId), JSON.stringify(orders));
+      localStorage.setItem(keyAddresses(accountId), JSON.stringify(addresses));
+      if (selectedAddressId) {
+        localStorage.setItem(keySelectedAddress(accountId), selectedAddressId);
+      } else {
+        localStorage.removeItem(keySelectedAddress(accountId));
+      }
       if (lastOrder) {
         localStorage.setItem(keyOrder(accountId), JSON.stringify(lastOrder));
       } else {
         localStorage.removeItem(keyOrder(accountId));
       }
     } catch {}
-  }, [accountId, user, beautyProfile, cart, lastOrder, hydrated]);
+  }, [accountId, user, beautyProfile, cart, lastOrder, orders, addresses, selectedAddressId, hydrated]);
 
   /* ===== Simpan sesi login global ===== */
   useEffect(() => {
@@ -303,9 +338,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setCart([]);
     setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
     setLastOrder(null);
+    setOrders([]);
+    setAddresses([]);
+    setSelectedAddressId('');
   };
 
-  /* ===== Hapus akun: hapus semua data localStorage akun aktif + logout ===== */
   const deleteAccount = () => {
     try {
       if (accountId) {
@@ -313,6 +350,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         localStorage.removeItem(keyBeauty(accountId));
         localStorage.removeItem(keyCart(accountId));
         localStorage.removeItem(keyOrder(accountId));
+        localStorage.removeItem(keyOrders(accountId));
+        localStorage.removeItem(keyAddresses(accountId));
+        localStorage.removeItem(keySelectedAddress(accountId));
       }
       localStorage.removeItem(LS_AUTH);
       localStorage.removeItem(LS_USER);
@@ -323,10 +363,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setCart([]);
     setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
     setLastOrder(null);
+    setOrders([]);
+    setAddresses([]);
+    setSelectedAddressId('');
   };
 
   const updateUserProfile = (data: Partial<UserProfile>) => {
     setUser(prev => ({ ...prev, ...data }));
+  };
+
+  /* ===== Addresses ===== */
+  const addAddress = (addr: Omit<Address, 'id'>): Address => {
+    const id = `addr-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const newAddr: Address = { ...addr, id };
+    setAddresses(prev => {
+      const next = [...prev, newAddr];
+      if (!selectedAddressId) setSelectedAddressId(id);
+      return next;
+    });
+    return newAddr;
+  };
+
+  const updateAddress = (id: string, data: Partial<Address>) => {
+    setAddresses(prev => prev.map(a => (a.id === id ? { ...a, ...data } : a)));
+  };
+
+  const removeAddress = (id: string) => {
+    setAddresses(prev => {
+      const next = prev.filter(a => a.id !== id);
+      if (selectedAddressId === id) {
+        setSelectedAddressId(next.length > 0 ? next[0].id : '');
+      }
+      return next;
+    });
+  };
+
+  const selectAddress = (id: string) => {
+    setSelectedAddressId(id);
   };
 
   const addToCart = (item: Omit<CartItem, 'selected'>) => {
@@ -353,6 +426,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setCart(prev => prev.filter(c => !isSameItem(c, id, shade)));
   };
 
+  const restoreItem = (item: CartItem) => {
+    setCart(prev => {
+      const exists = prev.find(c => c.id === item.id && c.shade === item.shade);
+      if (exists) {
+        return prev.map(c =>
+          c.id === item.id && c.shade === item.shade ? { ...c, qty: c.qty + item.qty } : c
+        );
+      }
+      return [...prev, item];
+    });
+  };
+
   const toggleSelect = (id: string, shade?: string) => {
     setCart(prev => prev.map(c => (isSameItem(c, id, shade) ? { ...c, selected: !c.selected } : c)));
   };
@@ -371,7 +456,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const paymentFee = 0;
   const total = subtotal + shipping + paymentFee;
 
-  const placeOrder = (paymentMethod: string = 'GoPay'): Order | null => {
+  const placeOrder = (paymentMethod: string = 'GoPay', address?: Address): Order | null => {
     if (selectedItems.length === 0) return null;
 
     const now = new Date();
@@ -393,9 +478,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       shipping,
       paymentFee,
       total,
+      address,
     };
 
     setLastOrder(order);
+    setOrders(prev => [order, ...prev]);
     setCart(prev => prev.filter(c => !c.selected));
     return order;
   };
@@ -421,10 +508,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         logout,
         deleteAccount,
         updateUserProfile,
+        addresses,
+        selectedAddressId,
+        addAddress,
+        updateAddress,
+        removeAddress,
+        selectAddress,
         cart,
         addToCart,
         updateQty,
         removeItem,
+        restoreItem,
         toggleSelect,
         toggleSelectAll,
         clearSelectedItems,
@@ -435,6 +529,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         total,
         placeOrder,
         lastOrder,
+        orders,
         beautyProfile,
         updateBeautyProfile,
         searchQuery,

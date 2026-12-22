@@ -16,13 +16,10 @@ import { usePathname } from 'next/navigation';
 
 /* ============================================================
    HOOK CLIENT-ONLY
-   Membaca localStorage / query string tanpa memicu hydration mismatch
-   dan tanpa setState di dalam useEffect.
    ============================================================ */
 
 const noopSubscribe = () => () => {};
 
-/** State tombol loading */
 export interface ButtonLoadingState {
   isLoading: boolean;
   onClick: () => void;
@@ -32,7 +29,6 @@ export interface ButtonLoadingState {
   setText?: string;
 }
 
-/** Render tombol dengan state loading */
 export function LoadingButton({
   isLoading,
   onClick,
@@ -118,14 +114,14 @@ export function useSafeRedirect(fallback = '/profile') {
 
 /* ============================================================
    TOAST / NOTIFIKASI
-   Memberi tahu user bahwa sebuah aksi berhasil / gagal.
    ============================================================ */
 
 export type ToastTone = 'success' | 'error' | 'info';
 
 export interface ToastAction {
   label: string;
-  href: string;
+  href?: string;
+  onClick?: () => void;
 }
 
 export interface ToastOptions {
@@ -318,23 +314,47 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     {item.message}
                   </div>
                 )}
-                {item.action && (
-                  <Link
-                    href={item.action.href}
-                    onClick={() => dismiss(item.id)}
-                    style={{
-                      display: 'inline-block',
-                      marginTop: 8,
-                      fontFamily: "'Montserrat', sans-serif",
-                      fontWeight: 700,
-                      fontSize: 13,
-                      color: tone.accent,
-                      textDecoration: 'underline',
-                    }}
-                  >
-                    {item.action.label}
-                  </Link>
-                )}
+                {item.action &&
+                  (item.action.href ? (
+                    <Link
+                      href={item.action.href}
+                      onClick={() => dismiss(item.id)}
+                      style={{
+                        display: 'inline-block',
+                        marginTop: 8,
+                        fontFamily: "'Montserrat', sans-serif",
+                        fontWeight: 700,
+                        fontSize: 13,
+                        color: tone.accent,
+                        textDecoration: 'underline',
+                      }}
+                    >
+                      {item.action.label}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        item.action?.onClick?.();
+                        dismiss(item.id);
+                      }}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        marginTop: 8,
+                        display: 'inline-block',
+                        fontFamily: "'Montserrat', sans-serif",
+                        fontWeight: 700,
+                        fontSize: 13,
+                        color: tone.accent,
+                        textDecoration: 'underline',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {item.action.label}
+                    </button>
+                  ))}
               </div>
 
               <button
@@ -417,7 +437,6 @@ export function Spinner({
 
 /* ============================================================
    LOADING OVERLAY
-   Dipakai saat proses panjang (mis. kuis sedang membuat rekomendasi).
    ============================================================ */
 
 export function LoadingOverlay({
@@ -584,8 +603,7 @@ export function LoadingOverlay({
 }
 
 /* ============================================================
-   NAVIGATION PROGRESS BAR (ADAPTIF JARINGAN USER)
-   Muncul di atas saat user berpindah halaman.
+   NAVIGATION PROGRESS BAR
    ============================================================ */
 
 export function NavigationProgress() {
@@ -718,7 +736,7 @@ export function NavigationProgress() {
 }
 
 /* ============================================================
-   PAGE LOADER (dipakai app/loading.tsx)
+   PAGE LOADER
    ============================================================ */
 
 export function PageLoader({ label = 'Preparing page...' }: { label?: string }) {

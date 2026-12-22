@@ -5,13 +5,21 @@ import Image from 'next/image';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
-import { useStore } from '@/context/StoreContext';
+import { useStore, CartItem } from '@/context/StoreContext';
 import { formatRupiah } from '@/lib/products';
 import { useStoredLogin, useToast } from '@/app/_components/StoreUX';
 
 export default function CartPage() {
   const router = useRouter();
-  const { cart, updateQty, removeItem, toggleSelect, toggleSelectAll, isLoggedIn } = useStore();
+  const {
+    cart,
+    updateQty,
+    removeItem,
+    restoreItem,
+    toggleSelect,
+    toggleSelectAll,
+    isLoggedIn,
+  } = useStore();
   const storedLogin = useStoredLogin();
   const { toast } = useToast();
   const [voucherApplied, setVoucherApplied] = useState(false);
@@ -23,8 +31,6 @@ export default function CartPage() {
   const subtotal = Math.max(0, rawSubtotal - discountAmount);
   const selectedQty = selectedItems.reduce((sum, item) => sum + item.qty, 0);
 
-  /* Gabungkan status login dari context & localStorage agar konsisten
-     dengan halaman lain (quiz/page.tsx memakai pola yang sama). */
   const authed = isLoggedIn || storedLogin === true;
 
   const handleCheckout = () => {
@@ -41,6 +47,20 @@ export default function CartPage() {
     }
 
     router.push('/checkout');
+  };
+
+  const handleRemove = (item: CartItem) => {
+    const snapshot: CartItem = { ...item };
+    removeItem(item.id, item.shade);
+    toast({
+      tone: 'info',
+      title: 'Item removed',
+      message: `${item.brand} • ${item.name}`,
+      action: {
+        label: 'Undo',
+        onClick: () => restoreItem(snapshot),
+      },
+    });
   };
 
   return (
@@ -135,7 +155,7 @@ export default function CartPage() {
                 <div>
                   {cart.map((item, idx) => (
                     <div
-                      key={item.id}
+                      key={`${item.id}-${item.shade ?? ''}-${idx}`}
                       style={{
                         padding: '24px 0',
                         borderBottom: idx < cart.length - 1 ? '1px solid #d9ccd3' : 'none',
@@ -148,7 +168,8 @@ export default function CartPage() {
                         <input
                           type="checkbox"
                           checked={item.selected}
-                          onChange={() => toggleSelect(item.id)}
+                          onChange={() => toggleSelect(item.id, item.shade)}
+                          aria-label={`Select ${item.name}`}
                           style={{ width: 22, height: 22, marginTop: 18, accentColor: '#6d3b47', cursor: 'pointer' }}
                         />
                         <div
@@ -162,7 +183,19 @@ export default function CartPage() {
                             flexShrink: 0,
                           }}
                         >
-                          <Image src={item.image} alt={item.name} fill sizes="78px" style={{ objectFit: 'contain' }} />
+                          <Image
+                            src={item.image}
+                            alt={item.name}
+                            fill
+                            sizes="78px"
+                            style={{ objectFit: 'contain' }}
+                            onError={e => {
+                              const target = e.currentTarget as HTMLImageElement;
+                              if (!target.src.endsWith('/images/product-img.png')) {
+                                target.src = '/images/product-img.png';
+                              }
+                            }}
+                          />
                         </div>
                         <div style={{ flex: 1 }}>
                           <div style={{ fontWeight: 600, fontSize: 16, color: '#1f181d', marginBottom: 4 }}>
@@ -173,7 +206,7 @@ export default function CartPage() {
                           </div>
                           {item.shade && (
                             <div style={{ fontSize: 13, color: '#665b63', marginBottom: 12 }}>
-                              Shade : {item.shade}
+                              Shade: {item.shade}
                             </div>
                           )}
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -197,25 +230,19 @@ export default function CartPage() {
                       {/* Bottom row: Remove & Qty */}
                       <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 18 }}>
                         <button
-                          onClick={() => {
-                            removeItem(item.id);
-                            toast({
-                              tone: 'info',
-                              title: 'Produk dihapus',
-                              message: `${item.brand} • ${item.name}`,
-                            });
-                          }}
-                          aria-label={`Hapus ${item.name} dari keranjang`}
+                          onClick={() => handleRemove(item)}
+                          aria-label={`Remove ${item.name} from cart`}
+                          title="Remove item"
                           style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}
                         >
                           <Image src="/images/icon-trash.svg" alt="" width={20} height={20} />
                         </button>
 
                         <button
-                          onClick={() => updateQty(item.id, -1)}
+                          onClick={() => updateQty(item.id, -1, item.shade)}
                           disabled={item.qty <= 1}
-                          aria-label="Kurangi jumlah"
-                          title={item.qty <= 1 ? 'Jumlah minimal 1' : 'Kurangi jumlah'}
+                          aria-label="Decrease quantity"
+                          title={item.qty <= 1 ? 'Minimum quantity is 1' : 'Decrease quantity'}
                           style={{
                             width: 34,
                             height: 34,
@@ -248,7 +275,7 @@ export default function CartPage() {
                           {item.qty}
                         </div>
                         <button
-                          onClick={() => updateQty(item.id, 1)}
+                          onClick={() => updateQty(item.id, 1, item.shade)}
                           aria-label="Increase quantity"
                           style={{
                             width: 34,
@@ -286,7 +313,7 @@ export default function CartPage() {
                     Redeem Your Rewards
                   </div>
                   <p style={{ fontSize: 13, color: '#665b63', lineHeight: 1.5, margin: '0 0 16px 0' }}>
-                    Pilih voucher, payment promotion, redeem e-Gift Card, dan Soco Point
+                    Choose a voucher, payment promo, e-Gift Card, or Soco Point
                   </p>
                   <button
                     onClick={() => {
@@ -294,8 +321,10 @@ export default function CartPage() {
                       setVoucherApplied(next);
                       toast({
                         tone: next ? 'success' : 'info',
-                        title: next ? 'Voucher berhasil dipakai' : 'Voucher dilepas',
-                        message: next ? 'Potongan Rp20.000 sudah diterapkan ke subtotal.' : 'Subtotal kembali ke harga normal.',
+                        title: next ? 'Voucher applied' : 'Voucher removed',
+                        message: next
+                          ? 'Rp20,000 discount applied to subtotal.'
+                          : 'Subtotal restored to normal price.',
                       });
                     }}
                     className="rr-press"
@@ -339,13 +368,13 @@ export default function CartPage() {
                     </span>
                   </div>
                   <div style={{ fontSize: 12, color: '#665b63', marginBottom: 18 }}>
-                    Tanpa biaya tambahan
+                    No additional fees
                   </div>
                   <button
                     disabled={selectedQty === 0}
                     onClick={handleCheckout}
                     className="rr-press"
-                    title={selectedQty === 0 ? 'Pilih minimal satu produk terlebih dahulu' : 'Lanjut ke checkout'}
+                    title={selectedQty === 0 ? 'Select at least one product first' : 'Continue to checkout'}
                     style={{
                       width: '100%',
                       height: 46,
@@ -361,6 +390,21 @@ export default function CartPage() {
                   >
                     Checkout ({selectedQty})
                   </button>
+
+                  {!authed && selectedQty > 0 && (
+                    <div
+                      style={{
+                        marginTop: 10,
+                        textAlign: 'center',
+                        fontFamily: "'Montserrat', sans-serif",
+                        fontSize: 12,
+                        color: '#8a6a76',
+                      }}
+                    >
+                      You&apos;ll be asked to sign in to continue to checkout.
+                    </div>
+                  )}
+
                   <div
                     aria-live="polite"
                     style={{
@@ -372,8 +416,8 @@ export default function CartPage() {
                     }}
                   >
                     {selectedQty === 0
-                      ? 'Pilih minimal satu produk untuk mengaktifkan tombol Checkout.'
-                      : 'Produk yang dipilih siap di-checkout.'}
+                      ? 'Select at least one product to enable Checkout.'
+                      : 'Selected items are ready for checkout.'}
                   </div>
                 </div>
               </div>
