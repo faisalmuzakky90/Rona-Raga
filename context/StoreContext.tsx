@@ -81,6 +81,21 @@ export interface BeautyProfileData {
   shadeResult?: ShadeResult;
 }
 
+export type OrderStatus =
+  | 'pending_payment'
+  | 'paid'
+  | 'processing'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled';
+
+export interface OrderStatusHistory {
+  status: OrderStatus;
+  at: string;       // ISO string
+  by?: string;      // 'system' | 'user' | admin id
+  note?: string;
+}
+
 export interface Order {
   orderNumber: string;
   placedAt: string;
@@ -91,6 +106,13 @@ export interface Order {
   paymentFee: number;
   total: number;
   address?: Address;
+
+  // === Status & tracking (baru) ===
+  status: OrderStatus;
+  statusHistory: OrderStatusHistory[];
+  trackingNumber?: string;
+  courier?: string;
+  updatedAt?: string;
 }
 
 export const SHIPPING_FEE = 18000;
@@ -126,6 +148,13 @@ interface StoreContextType {
   placeOrder: (paymentMethod?: string, address?: Address) => Order | null;
   lastOrder: Order | null;
   orders: Order[];
+
+  // === Baru: update status order (dipakai checkout & admin) ===
+  updateOrderStatus: (
+    orderNumber: string,
+    patch: Partial<Pick<Order, 'status' | 'trackingNumber' | 'courier'>>,
+    meta?: { by?: string; note?: string }
+  ) => void;
 
   beautyProfile: BeautyProfileData;
   updateBeautyProfile: (data: Partial<BeautyProfileData>) => void;
@@ -172,6 +201,31 @@ const normalizeId = (s: string) => s.trim().toLowerCase();
 
 const isSameItem = (c: CartItem, id: string, shade?: string) =>
   c.id === id && (shade === undefined || c.shade === shade);
+
+/** Normalisasi order lama (sebelum ada status) supaya tidak crash */
+const normalizeOrder = (raw: any): Order => {
+  const status: OrderStatus = raw?.status ?? 'pending_payment';
+  const history: OrderStatusHistory[] =
+    Array.isArray(raw?.statusHistory) && raw.statusHistory.length > 0
+      ? raw.statusHistory
+      : [{ status, at: new Date().toISOString(), by: 'system' }];
+  return {
+    orderNumber: raw.orderNumber,
+    placedAt: raw.placedAt,
+    paymentMethod: raw.paymentMethod,
+    items: raw.items ?? [],
+    subtotal: raw.subtotal ?? 0,
+    shipping: raw.shipping ?? 0,
+    paymentFee: raw.paymentFee ?? 0,
+    total: raw.total ?? 0,
+    address: raw.address,
+    status,
+    statusHistory: history,
+    trackingNumber: raw.trackingNumber,
+    courier: raw.courier,
+    updatedAt: raw.updatedAt ?? history[history.length - 1]?.at,
+  };
+};
 
 const StoreContext = createContext<StoreContextType | null>(null);
 
@@ -261,8 +315,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       } else {
         setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
       }
-      setLastOrder(savedOrder ? JSON.parse(savedOrder) : null);
-      setOrders(savedOrders ? JSON.parse(savedOrders) : []);
+      setLastOrder(savedOrder ? normalizeOrder(JSON.parse(savedOrder)) : null);
+      setOrders(
+        savedOrders
+          ? (JSON.parse(savedOrders) as any[]).map(normalizeOrder)
+          : []
+      );
 
       const parsedAddresses: Address[] = savedAddresses ? JSON.parse(savedAddresses) : [];
       setAddresses(parsedAddresses);
@@ -464,6 +522,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const mm = String(now.getMonth() + 1).padStart(2, '0');
     const dd = String(now.getDate()).padStart(2, '0');
     const rand = String(Math.floor(Math.random() * 900) + 100);
+    const nowIso = now.toISOString();
 
     const order: Order = {
       orderNumber: `RR-${yy}${mm}${dd}-${rand}`,
@@ -479,12 +538,53 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       paymentFee,
       total,
       address,
+      status: 'pending_payment',
+      statusHistory: [{ status: 'pending_payment', at: nowIso, by: 'system' }],
+      updatedAt: nowIso,
     };
 
     setLastOrder(order);
     setOrders(prev => [order, ...prev]);
     setCart(prev => prev.filter(c => !c.selected));
     return order;
+  };
+
+  const updateOrderStatus = (
+    orderNumber: string,
+    patch: Partial<Pick<Order, 'status' | 'trackingNumber' | 'courier'>>,
+    meta?: { by?: string; note?: string }
+  ) => {
+    const nowIso = new Date().toISOString();
+    setOrders(prev =>
+      prev.map(o => {
+        if (o.orderNumber !== orderNumber) return o;
+        const nextStatus = patch.status ?? o.status;
+        const history = [...(o.statusHistory ?? [])];
+        if (patch.status && patch.status !== o.status) {
+          history.push({
+            status: patch.status,
+            at: nowIso,
+            by: meta?.by ?? 'system',
+            note: meta?.note,
+          });
+        }
+        return {
+          ...o,
+          ...patch,
+          status: nextStatus,
+          statusHistory: history,
+          updatedAt: nowIso,
+        };
+      })
+    );
+    setLastOrder(prev => {
+      if (!prev || prev.orderNumber !== orderNumber) return prev;
+      return {
+        ...prev,
+        ...patch,
+        updatedAt: nowIso,
+      };
+    });
   };
 
   const updateBeautyProfile = (data: Partial<BeautyProfileData>) => {
@@ -530,6 +630,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         placeOrder,
         lastOrder,
         orders,
+        updateOrderStatus,
         beautyProfile,
         updateBeautyProfile,
         searchQuery,

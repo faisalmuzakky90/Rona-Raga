@@ -21,6 +21,10 @@ export interface Product {
   benefits?: string[];
   howToUse?: string[];
   ingredients?: string;
+
+  // === Baru (opsional, tidak breaking 7 produk existing) ===
+  stock?: number;
+  status?: 'active' | 'draft' | 'archived';
 }
 
 export const PRODUCTS: Product[] = [
@@ -62,6 +66,8 @@ export const PRODUCTS: Product[] = [
       'Gunakan sunscreen pada pagi hari.',
     ],
     ingredients: 'Royal DSM Niacinamide 10%, Hyaluronic Acid, Ceramide, Centella, dan AHA.',
+    stock: 25,
+    status: 'active',
   },
   {
     id: 'the-ordinary-niacinamide',
@@ -81,6 +87,8 @@ export const PRODUCTS: Product[] = [
       'High-strength vitamin and mineral blemish formula with 10% Niacinamide and 1% Zinc PCA to visibly regulate sebum and minimize pores.',
     howToUse: ['Apply to entire face morning and evening before heavier creams.'],
     ingredients: 'Aqua, Niacinamide, Pentylene Glycol, Zinc PCA, Dimethyl Isosorbide.',
+    stock: 15,
+    status: 'active',
   },
   {
     id: 'make-over-two-way-cake',
@@ -100,6 +108,8 @@ export const PRODUCTS: Product[] = [
       'Ultra-fine compact powder with high coverage that blends smoothly to give a flawless matte finish all day.',
     howToUse: ['Apply evenly on face using the included sponge, dry or damp.'],
     ingredients: 'Talc, Mica, Titanium Dioxide, Dimethicone, Squalane.',
+    stock: 8,
+    status: 'active',
   },
   {
     id: 'timephoria-navi-eyeshadow',
@@ -123,6 +133,8 @@ export const PRODUCTS: Product[] = [
       'Multi-finish eyeshadow palette featuring velvety mattes and luminous shimmers in cool cosmic tones.',
     howToUse: ['Apply matte shades to crease and shimmer shades to lid with brush or finger.'],
     ingredients: 'Mica, Talc, Silica, Dimethicone, Magnesium Stearate.',
+    stock: 0,
+    status: 'active',
   },
   {
     id: 'illiyoon-ceramide-lotion',
@@ -141,7 +153,10 @@ export const PRODUCTS: Product[] = [
     reviewCount: 980,
     recommendCount: 940,
     image: '/images/ceramide-lotion-new.jpeg',
-    description: 'Gentle barrier-strengthening moisturizing lotion formulated with Ceramide Skin Complex.',
+    description:
+      'Gentle barrier-strengthening moisturizing lotion formulated with Ceramide Skin Complex.',
+    stock: 12,
+    status: 'active',
   },
   {
     id: 'skintific-brightening-cleanser',
@@ -160,7 +175,10 @@ export const PRODUCTS: Product[] = [
     reviewCount: 1120,
     recommendCount: 1090,
     image: '/images/skintific-brightening-cleanser-new.jpeg',
-    description: 'Creamy facial cleanser infused with Niacinamide and Alpha Arbutin for brighter, clean skin.',
+    description:
+      'Creamy facial cleanser infused with Niacinamide and Alpha Arbutin for brighter, clean skin.',
+    stock: 20,
+    status: 'active',
   },
   {
     id: 'skintific-moisture-gel',
@@ -179,10 +197,62 @@ export const PRODUCTS: Product[] = [
     reviewCount: 1340,
     recommendCount: 1290,
     image: '/images/skintific-moisture-gel-new.jpeg',
-    description: 'Lightweight gel moisturizer with MSH Niacinamide, Alpha Arbutin, and Tranexamic Acid.',
+    description:
+      'Lightweight gel moisturizer with MSH Niacinamide, Alpha Arbutin, and Tranexamic Acid.',
+    stock: 18,
+    status: 'active',
   },
 ];
 
 export function formatRupiah(amount: number): string {
   return 'Rp' + amount.toLocaleString('id-ID');
+}
+
+/* ===== Admin product store (localStorage) ===== */
+
+const LS_ADMIN_PRODUCTS = 'rr_admin_products';
+
+export function getAdminProducts(): Product[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(LS_ADMIN_PRODUCTS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Product[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveAdminProducts(list: Product[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(LS_ADMIN_PRODUCTS, JSON.stringify(list));
+  } catch {}
+}
+
+/**
+ * Gabungan produk statis + produk admin.
+ * Produk admin dengan id sama akan menimpa produk statis (jadi admin bisa "edit" produk dummy).
+ */
+export function getAllProducts(): Product[] {
+  const admin = getAdminProducts();
+  const adminIds = new Set(admin.map(p => p.id));
+  const merged = PRODUCTS.filter(p => !adminIds.has(p.id)).concat(admin);
+  // Sembunyikan produk archived dari katalog user
+  return merged.filter(p => p.status !== 'archived');
+}
+
+export function slugify(input: string): string {
+  return input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-');
+}
+
+export function isOutOfStock(p: Product): boolean {
+  // Kalau stock undefined → anggap tersedia (produk lama)
+  return typeof p.stock === 'number' && p.stock <= 0;
 }
