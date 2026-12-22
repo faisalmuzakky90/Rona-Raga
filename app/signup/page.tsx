@@ -2,70 +2,501 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/context/StoreContext';
 import { Spinner, useSafeRedirect, useToast } from '@/app/_components/StoreUX';
+import { isValidPhone, normalizePhoneForSave } from '@/lib/phone';
+
+/* ===== Validasi ===== */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validateIdentifier(v: string): string {
+  const s = v.trim();
+  if (!s) return 'Email or phone number is required.';
+  if (s.includes('@')) {
+    return EMAIL_RE.test(s) ? '' : 'Please enter a valid email address.';
+  }
+  if (/[a-zA-Z]/.test(s)) {
+    return 'Please enter a valid email address or phone number.';
+  }
+  return isValidPhone(s)
+    ? ''
+    : 'Please enter a valid phone number (e.g. +62 812 3456 7890).';
+}
+
+function validateName(v: string): string {
+  const s = v.trim();
+  if (!s) return 'Full name is required.';
+  if (s.length < 2) return 'Full name must be at least 2 characters.';
+  return '';
+}
+
+function validatePassword(v: string): string {
+  if (!v) return 'Password is required.';
+  if (v.length < 8) return 'Password must be at least 8 characters.';
+  if (!/[0-9]/.test(v)) return 'Password must include at least one number.';
+  if (!/[^A-Za-z0-9]/.test(v)) return 'Password must include at least one symbol.';
+  return '';
+}
+
+function validateConfirm(pw: string, confirm: string): string {
+  if (!confirm) return 'Please confirm your password.';
+  if (pw !== confirm) return 'Passwords do not match.';
+  return '';
+}
+
+function FieldError({ id, message }: { id?: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <div
+      id={id}
+      role="alert"
+      style={{
+        marginTop: 8,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        fontFamily: "'Montserrat', sans-serif",
+        fontWeight: 500,
+        fontSize: 14,
+        color: '#a63d4b',
+      }}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+        <circle cx="12" cy="12" r="9" stroke="#a63d4b" strokeWidth="1.8" />
+        <path d="M12 7.5v5.5" stroke="#a63d4b" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="12" cy="16.5" r="1.1" fill="#a63d4b" />
+      </svg>
+      <span>{message}</span>
+    </div>
+  );
+}
 
 export default function SignUpPage() {
   const router = useRouter();
   const { login } = useStore();
   const { toast } = useToast();
   const redirect = useSafeRedirect('/profile');
-  const [username, setUsername] = useState('');
+
+  const [name, setName] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const hasFields = username.trim().length > 0 && email.trim().length > 0 && password.trim().length > 0;
-  const canSubmit = hasFields && !submitting;
-  const loginHref = redirect === '/profile' ? '/login' : `/login?redirect=${encodeURIComponent(redirect)}`;
+  const [nameError, setNameError] = useState('');
+  const [idError, setIdError] = useState('');
+  const [pwError, setPwError] = useState('');
+  const [confirmError, setConfirmError] = useState('');
+
+  const nameRef = useRef<HTMLInputElement | null>(null);
+  const idRef = useRef<HTMLInputElement | null>(null);
+  const pwRef = useRef<HTMLInputElement | null>(null);
+  const confirmRef = useRef<HTMLInputElement | null>(null);
+
+  const loginHref =
+    redirect === '/profile'
+      ? '/login'
+      : `/login?redirect=${encodeURIComponent(redirect)}`;
+
+  const focusFirstInvalid = (errs: {
+    name: string;
+    id: string;
+    pw: string;
+    confirm: string;
+  }) => {
+    if (errs.name && nameRef.current) {
+      nameRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      nameRef.current.focus({ preventScroll: true });
+    } else if (errs.id && idRef.current) {
+      idRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      idRef.current.focus({ preventScroll: true });
+    } else if (errs.pw && pwRef.current) {
+      pwRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      pwRef.current.focus({ preventScroll: true });
+    } else if (errs.confirm && confirmRef.current) {
+      confirmRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      confirmRef.current.focus({ preventScroll: true });
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
 
-    if (!hasFields) {
-      const message = 'Isi username, email, dan password terlebih dahulu.';
-      setError(message);
-      toast({ tone: 'error', title: 'Belum bisa mendaftar', message });
+    const nErr = validateName(name);
+    const iErr = validateIdentifier(identifier);
+    const pErr = validatePassword(password);
+    const cErr = validateConfirm(password, confirm);
+
+    setNameError(nErr);
+    setIdError(iErr);
+    setPwError(pErr);
+    setConfirmError(cErr);
+
+    if (nErr || iErr || pErr || cErr) {
+      const first = nErr || iErr || pErr || cErr;
+      setError(first);
+      toast({ tone: 'error', title: 'Cannot create account', message: first });
+      window.setTimeout(
+        () => focusFirstInvalid({ name: nErr, id: iErr, pw: pErr, confirm: cErr }),
+        0
+      );
       return;
     }
 
     setError('');
     setSubmitting(true);
     try {
-      // Demo autentikasi: beri jeda singkat agar status loading terlihat.
       await new Promise(resolve => window.setTimeout(resolve, 550));
-      login(email.trim(), username.trim());
-      toast({ tone: 'success', title: 'Akun berhasil dibuat', message: 'Selamat datang di Rona Raga!' });
+
+      const trimmedId = identifier.trim();
+      const savedId = trimmedId.includes('@') ? trimmedId : normalizePhoneForSave(trimmedId);
+
+      login(savedId, name.trim());
+
+      toast({
+        tone: 'success',
+        title: 'Account created',
+        message: 'Welcome to Rona Raga!',
+      });
       router.push(redirect);
     } catch {
       setSubmitting(false);
-      const message = 'Terjadi kesalahan saat membuat akun. Silakan coba lagi.';
+      const message = 'Something went wrong while creating your account. Please try again.';
       setError(message);
-      toast({ tone: 'error', title: 'Gagal mendaftar', message });
+      toast({ tone: 'error', title: 'Sign up failed', message });
     }
   };
+
+  const inputStyle = (hasError: boolean): React.CSSProperties => ({
+    width: '100%',
+    height: 70,
+    backgroundColor: '#fcfbfd',
+    border: `3px solid ${hasError ? '#e7b3ba' : '#f4eff3'}`,
+    borderRadius: 10,
+    padding: '0 20px',
+    fontFamily: "'Montserrat', sans-serif",
+    fontSize: 22,
+    color: '#1f181d',
+    outline: 'none',
+    boxSizing: 'border-box',
+  });
 
   return (
     <div
       style={{
-        minHeight: '100dvh',
+        minHeight: '100vh',
         width: '100%',
-        boxSizing: 'border-box',
-        padding: '40px 0',
         backgroundColor: '#6d3b47',
         position: 'relative',
         overflow: 'hidden',
         display: 'flex',
         alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '88px',
+        boxSizing: 'border-box',
       }}
     >
-      {/* Right Hero Image */}
+      {/* ===== Left Glass Card ===== */}
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        style={{
+          order: 1,
+          position: 'relative',
+          zIndex: 10,
+          width: 692,
+          maxWidth: '100%',
+          flexShrink: 0,
+          backgroundColor: 'rgba(229, 220, 226, 0.85)',
+          backdropFilter: 'blur(8px)',
+          borderRadius: 10,
+          padding: '64px 58px 56px 58px',
+          boxSizing: 'border-box',
+        }}
+      >
+        <h1
+          style={{
+            fontFamily: "'Playfair Display', serif",
+            fontWeight: 700,
+            fontSize: 48,
+            color: '#1f181d',
+            margin: 0,
+            marginBottom: 12,
+          }}
+        >
+          Create Your Account
+        </h1>
+        <p
+          style={{
+            fontFamily: "'Montserrat', sans-serif",
+            fontWeight: 400,
+            fontSize: 22,
+            color: '#1f181d',
+            margin: 0,
+            marginBottom: 32,
+          }}
+        >
+          Join Rona Raga for a more personal beauty experience.
+        </p>
+
+        {error && (
+          <div
+            role="alert"
+            style={{
+              marginBottom: 22,
+              backgroundColor: '#fbeaec',
+              border: '1px solid #e7b3ba',
+              borderRadius: 10,
+              padding: '12px 16px',
+              fontFamily: "'Montserrat', sans-serif",
+              fontSize: 15,
+              color: '#8a2f3c',
+              lineHeight: 1.45,
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 10,
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }}>
+              <circle cx="12" cy="12" r="9" stroke="#a63d4b" strokeWidth="1.8" />
+              <path d="M12 7.5v5.5" stroke="#a63d4b" strokeWidth="2" strokeLinecap="round" />
+              <circle cx="12" cy="16.5" r="1.1" fill="#a63d4b" />
+            </svg>
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Full name */}
+        <div style={{ marginBottom: 20 }}>
+          <input
+            ref={nameRef}
+            type="text"
+            autoComplete="name"
+            value={name}
+            onChange={e => {
+              setName(e.target.value);
+              if (nameError) setNameError(validateName(e.target.value));
+            }}
+            onBlur={() => setNameError(name ? validateName(name) : '')}
+            placeholder="Full Name"
+            aria-label="Full name"
+            aria-invalid={nameError ? true : undefined}
+            aria-describedby={nameError ? 'name-error' : undefined}
+            style={inputStyle(!!nameError)}
+          />
+          <FieldError id="name-error" message={nameError} />
+        </div>
+
+        {/* Email / Phone */}
+        <div style={{ marginBottom: 20 }}>
+          <input
+            ref={idRef}
+            type="text"
+            inputMode="email"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={identifier}
+            onChange={e => {
+              setIdentifier(e.target.value);
+              if (idError) setIdError(validateIdentifier(e.target.value));
+            }}
+            onBlur={() => setIdError(identifier ? validateIdentifier(identifier) : '')}
+            placeholder="Email / Phone Number"
+            aria-label="Email or phone number"
+            aria-invalid={idError ? true : undefined}
+            aria-describedby={idError ? 'identifier-error' : undefined}
+            style={inputStyle(!!idError)}
+          />
+          <FieldError id="identifier-error" message={idError} />
+        </div>
+
+        {/* Password */}
+        <div style={{ position: 'relative', marginBottom: 12 }}>
+          <input
+            ref={pwRef}
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            value={password}
+            onChange={e => {
+              setPassword(e.target.value);
+              if (pwError) setPwError(validatePassword(e.target.value));
+              if (confirmError) setConfirmError(validateConfirm(e.target.value, confirm));
+            }}
+            onBlur={() => setPwError(password ? validatePassword(password) : '')}
+            placeholder="Password"
+            aria-label="Password"
+            aria-invalid={pwError ? true : undefined}
+            aria-describedby={pwError ? 'password-error' : 'password-hint'}
+            style={{ ...inputStyle(!!pwError), padding: '0 76px 0 20px' }}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword(!showPassword)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            style={{
+              position: 'absolute',
+              right: 16,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              width: 44,
+              height: 44,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#4b4146',
+            }}
+          >
+            {showPassword ? (
+              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                <line x1="2" x2="22" y1="2" y2="22" />
+              </svg>
+            ) : (
+              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            )}
+          </button>
+        </div>
+        {pwError ? (
+          <FieldError id="password-error" message={pwError} />
+        ) : (
+          <div
+            id="password-hint"
+            style={{
+              marginBottom: 20,
+              fontFamily: "'Montserrat', sans-serif",
+              fontWeight: 400,
+              fontSize: 13,
+              color: '#665b63',
+            }}
+          >
+            At least 8 characters, including a number and a symbol.
+          </div>
+        )}
+
+        {/* Confirm password */}
+        <div style={{ position: 'relative', marginBottom: 12 }}>
+          <input
+            ref={confirmRef}
+            type={showConfirm ? 'text' : 'password'}
+            autoComplete="new-password"
+            value={confirm}
+            onChange={e => {
+              setConfirm(e.target.value);
+              if (confirmError) setConfirmError(validateConfirm(password, e.target.value));
+            }}
+            onBlur={() => setConfirmError(confirm ? validateConfirm(password, confirm) : '')}
+            placeholder="Confirm Password"
+            aria-label="Confirm password"
+            aria-invalid={confirmError ? true : undefined}
+            aria-describedby={confirmError ? 'confirm-error' : undefined}
+            style={{ ...inputStyle(!!confirmError), padding: '0 76px 0 20px' }}
+          />
+          <button
+            type="button"
+            onClick={() => setShowConfirm(!showConfirm)}
+            aria-label={showConfirm ? 'Hide password' : 'Show password'}
+            style={{
+              position: 'absolute',
+              right: 16,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              width: 44,
+              height: 44,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#4b4146',
+            }}
+          >
+            {showConfirm ? (
+              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                <line x1="2" x2="22" y1="2" y2="22" />
+              </svg>
+            ) : (
+              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            )}
+          </button>
+        </div>
+        {confirmError && <FieldError id="confirm-error" message={confirmError} />}
+
+        {/* Sign Up button */}
+        <button
+          type="submit"
+          disabled={submitting}
+          aria-busy={submitting}
+          className="rr-press"
+          style={{
+            width: '100%',
+            height: 80,
+            backgroundColor: '#e4be44',
+            border: 'none',
+            borderRadius: 26,
+            cursor: submitting ? 'not-allowed' : 'pointer',
+            fontFamily: "'Montserrat', sans-serif",
+            fontWeight: 700,
+            fontSize: 32,
+            color: '#1f181d',
+            marginTop: 20,
+            marginBottom: 20,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 12,
+            opacity: submitting ? 0.7 : 1,
+          }}
+        >
+          {submitting ? (
+            <>
+              <Spinner size={28} color="#1f181d" thickness={3} label="Creating account" />
+              <span style={{ fontSize: 28 }}>Creating account...</span>
+            </>
+          ) : (
+            'Sign Up'
+          )}
+        </button>
+
+        {/* Sign in link */}
+        <div
+          style={{
+            textAlign: 'center',
+            fontFamily: "'Montserrat', sans-serif",
+            fontWeight: 600,
+            fontSize: 22,
+            color: '#000000',
+          }}
+        >
+          Already Have an Account?{' '}
+          <Link href={loginHref} style={{ color: '#6d3b47', textDecoration: 'none' }}>
+            Sign In
+          </Link>
+        </div>
+      </form>
+
+      {/* ===== Right Hero Image ===== */}
       <div
         style={{
           order: 2,
@@ -92,290 +523,11 @@ export default function SignUpPage() {
             alt="Rona Raga Models"
             fill
             sizes="(max-width: 1200px) 180vw, 1000px"
-            style={{
-              objectFit: 'contain',
-              objectPosition: 'center',
-            }}
+            style={{ objectFit: 'contain', objectPosition: 'center' }}
             priority
           />
         </div>
       </div>
-
-      {/* Left Glass Card */}
-      <form
-        onSubmit={handleSubmit}
-        style={{
-          position: 'relative',
-          zIndex: 10,
-          marginLeft: 88,
-          width: 692,
-          backgroundColor: 'rgba(229, 220, 226, 0.85)',
-          backdropFilter: 'blur(8px)',
-          borderRadius: 10,
-          padding: '56px 58px 48px 58px',
-        }}
-      >
-        <h1
-          style={{
-            fontFamily: "'Playfair Display', serif",
-            fontWeight: 700,
-            fontSize: 48,
-            color: '#1f181d',
-            margin: 0,
-            marginBottom: 12,
-          }}
-        >
-          Create Your Account
-        </h1>
-        <p
-          style={{
-            fontFamily: "'Montserrat', sans-serif",
-            fontWeight: 400,
-            fontSize: 22,
-            color: '#1f181d',
-            margin: 0,
-            marginBottom: 28,
-          }}
-        >
-          Enter your account for unlimited shopping experience.
-        </p>
-
-        {error && (
-          <div
-            role="alert"
-            style={{
-              marginBottom: 20,
-              backgroundColor: '#fbeaec',
-              border: '1px solid #e7b3ba',
-              borderRadius: 10,
-              padding: '12px 16px',
-              fontFamily: "'Montserrat', sans-serif",
-              fontSize: 15,
-              color: '#8a2f3c',
-              lineHeight: 1.45,
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: 10,
-            }}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }}>
-              <circle cx="12" cy="12" r="9" stroke="#a63d4b" strokeWidth="1.8" />
-              <path d="M12 7.5v5.5" stroke="#a63d4b" strokeWidth="2" strokeLinecap="round" />
-              <circle cx="12" cy="16.5" r="1.1" fill="#a63d4b" />
-            </svg>
-            <span>{error}</span>
-          </div>
-        )}
-
-        {/* Username */}
-        <div style={{ marginBottom: 20 }}>
-          <input
-            type="text"
-            value={username}
-            onChange={e => setUsername(e.target.value)}
-            placeholder="Username"
-            style={{
-              width: '100%',
-              height: 70,
-              backgroundColor: '#fcfbfd',
-              border: 'none',
-              borderRadius: 10,
-              padding: '0 20px',
-              fontFamily: "'Montserrat', sans-serif",
-              fontSize: 22,
-              color: '#1f181d',
-              outline: 'none',
-            }}
-          />
-        </div>
-
-        {/* Password */}
-        <div style={{ position: 'relative', marginBottom: 20 }}>
-          <input
-            type={showPassword ? 'text' : 'password'}
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            placeholder="Password"
-            style={{
-              width: '100%',
-              height: 70,
-              backgroundColor: '#fcfbfd',
-              border: 'none',
-              borderRadius: 10,
-              padding: '0 76px 0 20px',
-              fontFamily: "'Montserrat', sans-serif",
-              fontSize: 22,
-              color: '#1f181d',
-              outline: 'none',
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
-            style={{
-              position: 'absolute',
-              right: 16,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              width: 44,
-              height: 44,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#4b4146',
-            }}
-          >
-            {showPassword ? (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="32"
-                height="32"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-                <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-                <line x1="2" x2="22" y1="2" y2="22" />
-              </svg>
-            ) : (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="32"
-                height="32"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
-            )}
-          </button>
-        </div>
-
-        {/* Email */}
-        <div style={{ marginBottom: 20 }}>
-          <input
-            type="email"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            placeholder="Email"
-            style={{
-              width: '100%',
-              height: 70,
-              backgroundColor: '#fcfbfd',
-              border: 'none',
-              borderRadius: 10,
-              padding: '0 20px',
-              fontFamily: "'Montserrat', sans-serif",
-              fontSize: 22,
-              color: '#1f181d',
-              outline: 'none',
-            }}
-          />
-        </div>
-
-        {/* Phone Number */}
-        <div style={{ marginBottom: 32 }}>
-          <input
-            type="tel"
-            value={phone}
-            onChange={e => setPhone(e.target.value)}
-            placeholder="Phone Number"
-            style={{
-              width: '100%',
-              height: 70,
-              backgroundColor: '#fcfbfd',
-              border: 'none',
-              borderRadius: 10,
-              padding: '0 20px',
-              fontFamily: "'Montserrat', sans-serif",
-              fontSize: 22,
-              color: '#1f181d',
-              outline: 'none',
-            }}
-          />
-        </div>
-
-        {/* Create Account button */}
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          aria-busy={submitting}
-          className="rr-press"
-          title={hasFields ? 'Buat akun baru' : 'Lengkapi username, email, dan password'}
-          style={{
-            width: '100%',
-            height: 80,
-            backgroundColor: '#e4be44',
-            border: 'none',
-            borderRadius: 26,
-            cursor: canSubmit ? 'pointer' : 'not-allowed',
-            fontFamily: "'Montserrat', sans-serif",
-            fontWeight: 700,
-            fontSize: 32,
-            color: '#1f181d',
-            marginBottom: 8,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 12,
-          }}
-        >
-          {submitting ? (
-            <>
-              <Spinner size={28} color="#1f181d" thickness={3} label="Membuat akun" />
-              <span style={{ fontSize: 28 }}>Memproses...</span>
-            </>
-          ) : (
-            'Create Account'
-          )}
-        </button>
-
-        <div
-          aria-live="polite"
-          style={{
-            minHeight: 22,
-            marginBottom: 16,
-            textAlign: 'center',
-            fontFamily: "'Montserrat', sans-serif",
-            fontSize: 13,
-            color: hasFields ? '#2f7d5b' : '#8a6a76',
-          }}
-        >
-          {hasFields
-            ? 'Data sudah lengkap. Klik Create Account untuk mendaftar.'
-            : 'Isi username, email, dan password untuk mengaktifkan tombol.'}
-        </div>
-
-        {/* Login link */}
-        <div
-          style={{
-            textAlign: 'center',
-            fontFamily: "'Montserrat', sans-serif",
-            fontWeight: 600,
-            fontSize: 22,
-            color: '#000000',
-          }}
-        >
-          Already Have an Account?{' '}
-          <Link href={loginHref} style={{ color: '#6d3b47', textDecoration: 'none' }}>
-            Log In
-          </Link>
-        </div>
-      </form>
     </div>
   );
 }
