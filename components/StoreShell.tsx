@@ -13,15 +13,9 @@ export type ActiveNav =
   | 'quiz'
   | 'bestsellers'
   | 'profile'
-  | 'beauty-profile';
+  | 'beauty-profile'
+  | 'admin';
 
-/*
- * Semua ukuran di sini adalah ukuran pada lebar desain 1920px.
- * Penskalaan zoom/layar ditangani oleh <ScaleRoot /> (zoom pada <html>),
- * jadi TIDAK ada mode compact, hamburger, atau clamp lagi.
- */
-
-/* Jendela asli (bukan lebar desain) di bawah angka ini → sidebar terlipat jadi strip 3 */
 const COMPACT_BREAKPOINT = 1200;
 const SIDEBAR_FULL = 360;
 const SIDEBAR_COLLAPSED = 200;
@@ -48,15 +42,13 @@ export function StoreSidebar({
   showAccountNav?: boolean;
   children?: React.ReactNode;
 }) {
-  const { isLoggedIn } = useStore();
+  const { isLoggedIn, isAdmin } = useStore();
   const isNarrow = useIsNarrowWindow();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const displayAccount = showAccountNav || isLoggedIn;
 
-  // Menu tampil penuh di layar lebar; di jendela sempit hanya saat tombol ☰ diklik
   const showMenuItems = !isNarrow || isMenuOpen;
 
-  // Lebar yang dipakai KONTEN (tidak berubah saat menu dibuka, menu menimpa konten)
   const layoutWidth = isNarrow ? SIDEBAR_COLLAPSED : SIDEBAR_FULL;
   const asideWidth = isNarrow && !isMenuOpen ? SIDEBAR_COLLAPSED : SIDEBAR_FULL;
 
@@ -64,7 +56,6 @@ export function StoreSidebar({
     document.documentElement.style.setProperty('--sidebar-width', `${layoutWidth}px`);
   }, [layoutWidth]);
 
-  // Kembali ke mode normal bila jendela dilebarkan lagi
   useEffect(() => {
     if (!isNarrow) setIsMenuOpen(false);
   }, [isNarrow]);
@@ -83,7 +74,6 @@ export function StoreSidebar({
 
   return (
     <>
-      {/* Klik di luar menu untuk menutup (hanya saat menu terbuka di jendela sempit) */}
       {isNarrow && isMenuOpen && (
         <div
           onClick={() => setIsMenuOpen(false)}
@@ -110,7 +100,6 @@ export function StoreSidebar({
           transition: 'width 0.2s ease',
         }}
       >
-        {/* Judul */}
         <div style={{ paddingLeft: isNarrow ? 20 : 76 }}>
           <Link href="/" style={{ textDecoration: 'none', display: 'inline-block' }}>
             <span
@@ -129,7 +118,6 @@ export function StoreSidebar({
           </Link>
         </div>
 
-        {/* Tombol strip 3 (hanya di jendela sempit) */}
         {isNarrow && (
           <div style={{ marginTop: 24, paddingLeft: 20 }}>
             <button
@@ -242,6 +230,62 @@ export function StoreSidebar({
                   style={{
                     fontFamily: "'Montserrat', sans-serif",
                     fontWeight: activePage === item.key ? 600 : 400,
+                    fontSize: 20,
+                    color: '#1f181d',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {item.label}
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {/* ===== Admin Panel (hanya kalau role admin) ===== */}
+        {showMenuItems && isAdmin && (
+          <div style={{ marginTop: 28, padding: '0 40px', width: '100%', boxSizing: 'border-box' }}>
+            <div style={{ height: 1, backgroundColor: '#d9ccd3', marginBottom: 14 }} />
+            <div
+              style={{
+                fontFamily: "'Montserrat', sans-serif",
+                fontWeight: 600,
+                fontSize: 12,
+                letterSpacing: '0.08em',
+                color: '#6d3b47',
+                paddingLeft: 24,
+                marginBottom: 10,
+              }}
+            >
+              ADMIN PANEL
+            </div>
+            {[
+              { key: 'admin-products', href: '/admin/products', icon: '/images/icon-categories.svg', label: 'Kelola Produk' },
+              { key: 'admin-orders', href: '/admin/orders', icon: '/images/icon-bestseller.svg', label: 'Kelola Pesanan' },
+            ].map(item => (
+              <Link
+                key={item.key}
+                href={item.href}
+                onClick={closeIfNarrow}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  height: 56,
+                  paddingLeft: 24,
+                  paddingRight: 16,
+                  borderRadius: 10,
+                  backgroundColor: activePage === 'admin' ? '#e5dce2' : 'transparent',
+                  textDecoration: 'none',
+                  marginBottom: 4,
+                  boxSizing: 'border-box',
+                }}
+              >
+                <Image src={item.icon} alt={item.label} width={24} height={24} style={{ flexShrink: 0 }} />
+                <span
+                  style={{
+                    fontFamily: "'Montserrat', sans-serif",
+                    fontWeight: activePage === 'admin' ? 600 : 400,
                     fontSize: 20,
                     color: '#1f181d',
                     whiteSpace: 'nowrap',
@@ -495,4 +539,4 @@ export function StoreFooter() {
       <div style={{ height: 65, backgroundColor: '#6d3b47', width: '100%' }} />
     </>
   );
-  }
+}

@@ -9,6 +9,7 @@ import { Spinner, useSafeRedirect, useToast } from '@/app/_components/StoreUX';
 import { isValidPhone, normalizePhoneForSave } from '@/lib/phone';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ADMIN_DOMAIN = '@ronaraga.com';
 
 function validateIdentifier(v: string): string {
   const s = v.trim();
@@ -136,15 +137,28 @@ export default function LoginPage() {
     try {
       await new Promise(resolve => window.setTimeout(resolve, 550));
       const trimmed = identifier.trim();
+      const isAdminEmail = trimmed.toLowerCase().endsWith(ADMIN_DOMAIN);
       const normalizedId = trimmed.includes('@') ? trimmed : normalizePhoneForSave(trimmed);
 
-      login(normalizedId);
+      // login() sekarang return { ok, error } dan menerima password
+      const res = login(normalizedId, undefined, password);
+      if (!res.ok) {
+        setSubmitting(false);
+        const message = res.error || 'Sign in failed.';
+        setPwError(message);
+        setError(message);
+        toast({ tone: 'error', title: 'Cannot sign in', message });
+        window.setTimeout(() => focusFirstInvalid('', message), 0);
+        return;
+      }
+
       toast({
         tone: 'success',
-        title: 'Signed in successfully',
-        message: 'Welcome back to Rona Raga!',
+        title: isAdminEmail ? 'Signed in as Admin' : 'Signed in successfully',
+        message: isAdminEmail ? 'Welcome back, Admin Rona Raga!' : 'Welcome back to Rona Raga!',
       });
-      router.push(redirect);
+      // Admin selalu redirect ke /profile (sesuai konfirmasi)
+      router.push(isAdminEmail ? '/profile' : redirect);
     } catch {
       setSubmitting(false);
       const message = 'Something went wrong while signing in. Please try again.';
@@ -160,7 +174,12 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       await new Promise(resolve => window.setTimeout(resolve, 550));
-      login(acc.email, acc.name);
+      const res = login(acc.email, acc.name);
+      if (!res.ok) {
+        setSubmitting(false);
+        setError(res.error || 'Google sign in failed.');
+        return;
+      }
       toast({
         tone: 'success',
         title: 'Signed in with Google',
@@ -499,6 +518,19 @@ export default function LoginPage() {
           >
             Sign Up
           </Link>
+        </div>
+
+        {/* Admin hint */}
+        <div
+          style={{
+            marginTop: 18,
+            textAlign: 'center',
+            fontFamily: "'Montserrat', sans-serif",
+            fontSize: 12,
+            color: '#665b63',
+          }}
+        >
+          Admin? Sign in with your <strong>@ronaraga.com</strong> email.
         </div>
       </form>
 

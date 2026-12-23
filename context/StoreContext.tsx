@@ -15,6 +15,8 @@ export interface CartItem {
   image: string;
 }
 
+export type UserRole = 'user' | 'admin';
+
 export interface UserProfile {
   name: string;
   email: string;
@@ -22,6 +24,7 @@ export interface UserProfile {
   dob: string;
   gender: string;
   memberSince: string;
+  role: UserRole;
 }
 
 export interface Address {
@@ -91,8 +94,8 @@ export type OrderStatus =
 
 export interface OrderStatusHistory {
   status: OrderStatus;
-  at: string;       // ISO string
-  by?: string;      // 'system' | 'user' | admin id
+  at: string;
+  by?: string;
   note?: string;
 }
 
@@ -107,7 +110,6 @@ export interface Order {
   total: number;
   address?: Address;
 
-  // === Status & tracking (baru) ===
   status: OrderStatus;
   statusHistory: OrderStatusHistory[];
   trackingNumber?: string;
@@ -119,8 +121,13 @@ export const SHIPPING_FEE = 18000;
 
 interface StoreContextType {
   isLoggedIn: boolean;
+  isAdmin: boolean;
   user: UserProfile;
-  login: (email?: string, name?: string) => void;
+  login: (
+    email?: string,
+    name?: string,
+    password?: string
+  ) => { ok: boolean; error?: string };
   logout: () => void;
   deleteAccount: () => void;
   updateUserProfile: (data: Partial<UserProfile>) => void;
@@ -149,7 +156,6 @@ interface StoreContextType {
   lastOrder: Order | null;
   orders: Order[];
 
-  // === Baru: update status order (dipakai checkout & admin) ===
   updateOrderStatus: (
     orderNumber: string,
     patch: Partial<Pick<Order, 'status' | 'trackingNumber' | 'courier'>>,
@@ -170,6 +176,7 @@ const EMPTY_USER: UserProfile = {
   dob: '',
   gender: '',
   memberSince: '',
+  role: 'user',
 };
 
 const DEFAULT_BEAUTY_PROFILE: BeautyProfileData = {
@@ -185,7 +192,6 @@ const DEFAULT_BEAUTY_PROFILE: BeautyProfileData = {
   shadeResult: undefined,
 };
 
-/* ===== Key localStorage ===== */
 const LS_AUTH = 'rr_logged_in';
 const LS_USER = 'rr_user';
 
@@ -199,10 +205,14 @@ const keySelectedAddress = (id: string) => `rr_selected_address_${id}`;
 
 const normalizeId = (s: string) => s.trim().toLowerCase();
 
+const ADMIN_EMAIL_DOMAIN = '@ronaraga.com';
+const ADMIN_PASSWORD_DEMO = 'Admin123!';
+
+const isAdminEmail = (email: string) => email.trim().toLowerCase().endsWith(ADMIN_EMAIL_DOMAIN);
+
 const isSameItem = (c: CartItem, id: string, shade?: string) =>
   c.id === id && (shade === undefined || c.shade === shade);
 
-/** Normalisasi order lama (sebelum ada status) supaya tidak crash */
 const normalizeOrder = (raw: any): Order => {
   const status: OrderStatus = raw?.status ?? 'pending_payment';
   const history: OrderStatusHistory[] =
@@ -242,7 +252,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [hydrated, setHydrated] = useState(false);
 
-  /* ===== Load sesi login global ===== */
   useEffect(() => {
     try {
       const savedAuth = localStorage.getItem(LS_AUTH);
@@ -250,9 +259,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       if (savedAuth === 'true' && savedUser) {
         const parsedUser: UserProfile = JSON.parse(savedUser);
+        const safeUser: UserProfile = { ...EMPTY_USER, ...parsedUser };
+        // Kalau user lama belum punya role, cek dari email
+        if (!parsedUser.role) {
+          safeUser.role = isAdminEmail(safeUser.email) ? 'admin' : 'user';
+        }
         setIsLoggedIn(true);
-        setUser({ ...EMPTY_USER, ...parsedUser });
-        const id = normalizeId(parsedUser.email || parsedUser.phone || '');
+        setUser(safeUser);
+        const id = normalizeId(safeUser.email || safeUser.phone || '');
         setAccountId(id);
       } else {
         setIsLoggedIn(false);
@@ -268,7 +282,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setHydrated(true);
   }, []);
 
-  /* ===== Load data per akun ===== */
   useEffect(() => {
     if (!hydrated) return;
 
@@ -286,11 +299,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     try {
       const savedProfile = localStorage.getItem(keyProfile(accountId));
       if (savedProfile) {
-        setUser({ ...EMPTY_USER, ...JSON.parse(savedProfile) });
+        const parsed = JSON.parse(savedProfile);
+        const safe: UserProfile = { ...EMPTY_USER, ...parsed };
+        if (!parsed.role) {
+          safe.role = isAdminEmail(safe.email) ? 'admin' : 'user';
+        }
+        setUser(safe);
       } else {
         const base: UserProfile = {
           ...EMPTY_USER,
           email: accountId,
+          role: isAdminEmail(accountId) ? 'admin' : 'user',
           memberSince: new Date().toLocaleDateString('en-GB', {
             day: 'numeric',
             month: 'long',
@@ -316,11 +335,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
       }
       setLastOrder(savedOrder ? normalizeOrder(JSON.parse(savedOrder)) : null);
-      setOrders(
-        savedOrders
-          ? (JSON.parse(savedOrders) as any[]).map(normalizeOrder)
-          : []
-      );
+      setOrders(savedOrders ? (JSON.parse(savedOrders) as any[]).map(normalizeOrder) : []);
 
       const parsedAddresses: Address[] = savedAddresses ? JSON.parse(savedAddresses) : [];
       setAddresses(parsedAddresses);
@@ -341,7 +356,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [accountId, hydrated]);
 
-  /* ===== Simpan data per akun ===== */
   useEffect(() => {
     if (!hydrated || !accountId) return;
     try {
@@ -363,7 +377,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, [accountId, user, beautyProfile, cart, lastOrder, orders, addresses, selectedAddressId, hydrated]);
 
-  /* ===== Simpan sesi login global ===== */
   useEffect(() => {
     if (!hydrated) return;
     try {
@@ -376,17 +389,36 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, [isLoggedIn, user, hydrated]);
 
-  const login = (email?: string, name?: string) => {
+  /**
+   * Login — support admin via domain @ronaraga.com.
+   * Admin password demo: Admin123! (hardcoded, nanti ganti backend).
+   * User biasa: password tidak divalidasi di sini (validasi format di halaman login).
+   */
+  const login = (
+    email?: string,
+    name?: string,
+    password?: string
+  ): { ok: boolean; error?: string } => {
     const rawId = (email || '').trim();
+    if (!rawId) return { ok: false, error: 'Email or phone is required.' };
     const id = normalizeId(rawId);
+
+    const admin = isAdminEmail(rawId);
+    if (admin) {
+      if (password !== ADMIN_PASSWORD_DEMO) {
+        return { ok: false, error: 'Incorrect admin password.' };
+      }
+    }
 
     setIsLoggedIn(true);
     setAccountId(id);
     setUser({
       ...EMPTY_USER,
       email: rawId,
-      name: name || '',
+      name: name || (admin ? 'Admin Rona Raga' : ''),
+      role: admin ? 'admin' : 'user',
     });
+    return { ok: true };
   };
 
   const logout = () => {
@@ -430,7 +462,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setUser(prev => ({ ...prev, ...data }));
   };
 
-  /* ===== Addresses ===== */
   const addAddress = (addr: Omit<Address, 'id'>): Address => {
     const id = `addr-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const newAddr: Address = { ...addr, id };
@@ -599,10 +630,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  const isAdmin = isLoggedIn && user.role === 'admin';
+
   return (
     <StoreContext.Provider
       value={{
         isLoggedIn,
+        isAdmin,
         user,
         login,
         logout,
