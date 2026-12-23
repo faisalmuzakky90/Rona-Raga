@@ -43,14 +43,6 @@ const formatDateRange = (a: Date, b: Date) => {
   return `${formatDate(a)} – ${formatDate(b)}`;
 };
 
-const makeOrderNumber = (d: Date) => {
-  const [dd, mm, yy] = d
-    .toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: TZ })
-    .split('/');
-  const rand = String(Math.floor(Math.random() * 900) + 100);
-  return `RR-${yy}${mm}${dd}-${rand}`;
-};
-
 interface PlacedOrder {
   orderNumber: string;
   placedDate: string;
@@ -89,6 +81,7 @@ export default function CheckoutPage() {
     selectedAddressId,
     addAddress,
     selectAddress,
+    placeOrder,
   } = useStore();
   const storedLogin = useStoredLogin();
   const [step, setStep] = useState<CheckoutStep>('delivery');
@@ -188,23 +181,39 @@ export default function CheckoutPage() {
     setStep('payment');
   };
 
+  /**
+   * Place order: simpan ke StoreContext (rr_orders_<akun>) dengan status 'pending_payment'.
+   * Status tidak langsung 'paid' — admin yang validasi (opsi B).
+   */
   const handlePlaceOrder = () => {
     const placedAt = new Date();
+
+    const saved = placeOrder(selectedPayment.name, selectedAddress || undefined);
+    if (!saved) {
+      // Kalau placeOrder return null (mis. tidak ada selected item), jangan lanjut
+      return;
+    }
+
     setPlacedOrder({
-      orderNumber: makeOrderNumber(placedAt),
+      orderNumber: saved.orderNumber,
       placedDate: formatDate(placedAt),
       arrival: formatDateRange(addDays(placedAt, 3), addDays(placedAt, 5)),
       deadline: `${formatDate(addDays(placedAt, 1))}, ${formatTime(placedAt)} WIB`,
-      items: orderItems,
-      subtotal: liveSubtotal,
-      totalQty: liveQty,
-      shipping: liveShipping,
-      total: liveTotal,
-      address: selectedAddress || undefined,
+      items: saved.items,
+      subtotal: saved.subtotal,
+      totalQty: saved.items.reduce((sum, i) => sum + i.qty, 0),
+      shipping: saved.shipping,
+      total: saved.total,
+      address: saved.address,
     });
     setStep('awaiting');
   };
 
+  /**
+   * Simulate successful payment.
+   * Opsi B: status TETAP 'pending_payment' — admin yang ubah ke 'paid' setelah verifikasi.
+   * Di sini cuma bersihkan cart + pindah ke layar sukses.
+   */
   const handleSimulateSuccess = () => {
     if (selectedItems.length > 0) {
       clearSelectedItems();

@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState, Suspense } from 'react';
+import { useState, Suspense, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
-import { PRODUCTS, formatRupiah } from '@/lib/products';
+import { PRODUCTS, Product, getAllProducts, isOutOfStock, formatRupiah } from '@/lib/products';
 import { useStore } from '@/context/StoreContext';
 import { Spinner, useToast } from '@/app/_components/StoreUX';
 
@@ -32,7 +32,18 @@ function ProductDetailContent() {
   const { addToCart, isLoggedIn } = useStore();
   const { toast } = useToast();
 
-  const product = PRODUCTS.find(p => p.id === params?.id) || PRODUCTS[0];
+  // === FIX hydration: mounted flag ===
+  const [mounted, setMounted] = useState(false);
+  const [products, setProducts] = useState<Product[]>(PRODUCTS);
+  useEffect(() => {
+    setMounted(true);
+    setProducts(getAllProducts());
+  }, []);
+
+  const product = products.find(p => p.id === params?.id) || PRODUCTS[0];
+  // Sebelum mounted, anggap tidak out-of-stock supaya server & client render pertama sama
+  const outOfStock = mounted && isOutOfStock(product);
+
   const [selectedSize, setSelectedSize] = useState(0);
   const [qty, setQty] = useState(1);
   const [adding, setAdding] = useState(false);
@@ -42,7 +53,9 @@ function ProductDetailContent() {
   const [reviewText, setReviewText] = useState('');
   const [reviews, setReviews] = useState(INITIAL_REVIEWS);
 
-  const activeSize = product.sizes ? product.sizes[selectedSize] : { label: product.volume, price: product.price, originalPrice: product.originalPrice };
+  const activeSize = product.sizes
+    ? product.sizes[selectedSize]
+    : { label: product.volume, price: product.price, originalPrice: product.originalPrice };
   const subtotal = activeSize.price * qty;
 
   const addCurrentToCart = () => {
@@ -61,10 +74,17 @@ function ProductDetailContent() {
 
   const handleAddToCart = () => {
     if (adding) return;
+    if (outOfStock) {
+      toast({
+        tone: 'error',
+        title: 'Out of stock',
+        message: `${product.brand} · ${product.name} is currently unavailable.`,
+      });
+      return;
+    }
     setAdding(true);
     setAddedFeedback(false);
 
-    // Optimistis: keranjang langsung diperbarui, spinner hanya memberi jeda visual.
     addCurrentToCart();
 
     window.setTimeout(() => {
@@ -82,6 +102,14 @@ function ProductDetailContent() {
 
   const handleCheckoutNow = () => {
     if (adding) return;
+    if (outOfStock) {
+      toast({
+        tone: 'error',
+        title: 'Out of stock',
+        message: `${product.brand} · ${product.name} is currently unavailable.`,
+      });
+      return;
+    }
     addCurrentToCart();
     router.push('/checkout');
   };
@@ -103,7 +131,7 @@ function ProductDetailContent() {
     setUserRating(0);
   };
 
-  const peopleAlsoBuy = PRODUCTS.filter(p => p.id !== product.id).slice(0, 3);
+  const peopleAlsoBuy = products.filter(p => p.id !== product.id).slice(0, 3);
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#fcfbfd' }}>
@@ -113,7 +141,6 @@ function ProductDetailContent() {
         <StoreHeader />
 
         <main style={{ marginTop: 151, padding: '36px 60px 80px 60px', flex: 1 }}>
-          {/* Breadcrumb */}
           <div style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 16, color: 'rgba(102, 91, 99, 0.7)', marginBottom: 28 }}>
             <Link href="/" style={{ color: 'inherit', textDecoration: 'none' }}>Home</Link> /{' '}
             <Link href={`/categories/${product.category}`} style={{ color: 'inherit', textDecoration: 'none' }}>
@@ -122,9 +149,7 @@ function ProductDetailContent() {
             / {product.subCategory} / {product.name}
           </div>
 
-          {/* Top 3-column Product Detail + Manage Purchases */}
           <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr 310px', gap: 36, alignItems: 'start', marginBottom: 48 }}>
-            {/* Left: Main Image + Thumb */}
             <div>
               <div
                 style={{
@@ -153,7 +178,6 @@ function ProductDetailContent() {
               </div>
             </div>
 
-            {/* Middle: Info + Size + Description */}
             <div>
               <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 16, color: '#6d3b47', marginBottom: 6 }}>
                 {product.brand}
@@ -191,7 +215,6 @@ function ProductDetailContent() {
                 {product.brand} Modal ******
               </div>
 
-              {/* Size Selector */}
               <div style={{ marginBottom: 20 }}>
                 <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 8 }}>Size</div>
                 <div style={{ display: 'flex', gap: 10 }}>
@@ -225,7 +248,6 @@ function ProductDetailContent() {
               </div>
             </div>
 
-            {/* Right: Manage Purchases & Special Promos */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <div
                 style={{
@@ -241,6 +263,24 @@ function ProductDetailContent() {
                 <div style={{ fontSize: 13, color: '#665b63', marginBottom: 16 }}>
                   {product.name} · {activeSize.label}
                 </div>
+
+                {outOfStock && (
+                  <div
+                    role="alert"
+                    style={{
+                      backgroundColor: '#f7e3e6',
+                      border: '1px solid #e7b3ba',
+                      borderRadius: 8,
+                      padding: '10px 14px',
+                      fontSize: 13,
+                      color: '#a63d4b',
+                      fontWeight: 600,
+                      marginBottom: 16,
+                    }}
+                  >
+                    This product is currently out of stock.
+                  </div>
+                )}
 
                 <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 8 }}>Quantity</div>
                 <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid #d9ccd3', borderRadius: 6, marginBottom: 16 }}>
@@ -275,20 +315,21 @@ function ProductDetailContent() {
 
                 <button
                   onClick={handleAddToCart}
-                  disabled={adding}
+                  disabled={adding || outOfStock}
                   aria-busy={adding}
+                  aria-disabled={outOfStock}
                   className="rr-press"
                   style={{
                     width: '100%',
                     height: 44,
-                    backgroundColor: addedFeedback ? '#2f7d5b' : '#6d3b47',
+                    backgroundColor: outOfStock ? '#c4bbc0' : addedFeedback ? '#2f7d5b' : '#6d3b47',
                     color: '#fcfbfd',
                     border: 'none',
                     borderRadius: 6,
                     fontFamily: "'Montserrat', sans-serif",
                     fontWeight: 600,
                     fontSize: 15,
-                    cursor: adding ? 'not-allowed' : 'pointer',
+                    cursor: adding || outOfStock ? 'not-allowed' : 'pointer',
                     marginBottom: 10,
                     display: 'flex',
                     alignItems: 'center',
@@ -297,7 +338,9 @@ function ProductDetailContent() {
                     transition: 'background-color 0.2s ease',
                   }}
                 >
-                  {adding ? (
+                  {outOfStock ? (
+                    'Out of stock'
+                  ) : adding ? (
                     <>
                       <Spinner size={18} color="#fcfbfd" thickness={2.5} label="Menambahkan ke keranjang" />
                       <span>Menambahkan...</span>
@@ -310,20 +353,21 @@ function ProductDetailContent() {
                 </button>
                 <button
                   onClick={handleCheckoutNow}
-                  disabled={adding}
+                  disabled={adding || outOfStock}
+                  aria-disabled={outOfStock}
                   className="rr-press"
-                  title={adding ? 'Tunggu proses add to cart selesai' : 'Checkout produk ini sekarang'}
+                  title={outOfStock ? 'Produk sedang habis' : adding ? 'Tunggu proses add to cart selesai' : 'Checkout produk ini sekarang'}
                   style={{
                     width: '100%',
                     height: 44,
                     backgroundColor: '#fcfbfd',
-                    color: '#6d3b47',
-                    border: '1.5px solid #6d3b47',
+                    color: outOfStock ? '#c4bbc0' : '#6d3b47',
+                    border: `1.5px solid ${outOfStock ? '#c4bbc0' : '#6d3b47'}`,
                     borderRadius: 6,
                     fontFamily: "'Montserrat', sans-serif",
                     fontWeight: 600,
                     fontSize: 15,
-                    cursor: 'pointer',
+                    cursor: adding || outOfStock ? 'not-allowed' : 'pointer',
                     marginBottom: 10,
                   }}
                 >
@@ -346,7 +390,6 @@ function ProductDetailContent() {
             </div>
           </div>
 
-          {/* Product Description, How to Use, Ingredients */}
           <section style={{ maxWidth: 860, marginBottom: 48 }}>
             <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 26, marginBottom: 12 }}>
               Product Description
@@ -389,7 +432,6 @@ function ProductDetailContent() {
             )}
           </section>
 
-          {/* People Also Buy */}
           <section style={{ marginBottom: 48 }}>
             <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 28, marginBottom: 20 }}>
               People Also Buy
@@ -420,7 +462,6 @@ function ProductDetailContent() {
             </div>
           </section>
 
-          {/* Review Summary */}
           <section style={{ maxWidth: 860, backgroundColor: '#fcfbfd', border: '1px solid #e5dce2', borderRadius: 10, padding: 28, marginBottom: 28 }}>
             <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 26, margin: '0 0 14px 0' }}>Review</h2>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
@@ -449,7 +490,6 @@ function ProductDetailContent() {
             </div>
           </section>
 
-          {/* Write a review */}
           <form onSubmit={handleSendReview} style={{ maxWidth: 860, backgroundColor: '#fcfbfd', border: '1px solid #e5dce2', borderRadius: 10, padding: 28, marginBottom: 32 }}>
             <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 26, margin: '0 0 6px 0' }}>Write a review</h2>
             <div style={{ fontSize: 13, color: '#665b63', marginBottom: 14 }}>Satisfied with the product? Share your honest review.</div>
@@ -510,7 +550,6 @@ function ProductDetailContent() {
             </div>
           </form>
 
-          {/* User Reviews */}
           <section style={{ maxWidth: 860 }}>
             <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 26, marginBottom: 14 }}>User Reviews</h2>
             <div style={{ display: 'flex', gap: 24, borderBottom: '1px solid #e5dce2', paddingBottom: 10, marginBottom: 18, fontSize: 14 }}>

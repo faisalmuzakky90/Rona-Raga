@@ -21,7 +21,15 @@ const ACCOUNT_NAV_ITEMS = [
   { href: '/checkout', label: 'Checkout', icon: '💳' },
 ];
 
-export function StoreSidebar({ activePage, showAccountNav }: { activePage: string; showAccountNav?: boolean }) {
+export function StoreSidebar({
+  activePage,
+  showAccountNav,
+  children,
+}: {
+  activePage: string;
+  showAccountNav?: boolean;
+  children?: React.ReactNode;
+}) {
   const [collapsed, setCollapsed] = useState(false);
 
   const navItems = showAccountNav ? ACCOUNT_NAV_ITEMS : NAV_ITEMS;
@@ -59,6 +67,8 @@ export function StoreSidebar({ activePage, showAccountNav }: { activePage: strin
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            color: '#fcfbfd',
+            fontWeight: 700,
           }}
         >
           RR
@@ -75,9 +85,13 @@ export function StoreSidebar({ activePage, showAccountNav }: { activePage: strin
         </div>
       </div>
 
+      {children ? <div style={{ paddingTop: 16 }}>{children}</div> : null}
+
       <nav style={{ padding: '24px 26px', flex: 1, overflowY: 'auto' }}>
         {navItems.map(item => {
-          const isActive = activePage === item.href.split('/')[1] || activePage === item.label.toLowerCase().replace(' ', '-');
+          const isActive =
+            activePage === item.href.split('/')[1] ||
+            activePage === item.label.toLowerCase().replace(' ', '-');
           return (
             <Link
               key={item.href}
@@ -115,7 +129,7 @@ export function StoreSidebar({ activePage, showAccountNav }: { activePage: strin
           fontFamily: "'Montserrat', sans-serif",
           fontSize: 14,
           color: '#6d3b47',
-          width: '100',
+          width: '100%',
           textAlign: 'left',
           borderTop: '1px solid #ece8e8',
         }}
@@ -143,9 +157,7 @@ export function StoreHeader({ placeholder }: { placeholder?: string }) {
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 24, flex: 1 }}>
         <button
-          onClick={() => {
-            // mobile menu toggle could go here
-          }}
+          onClick={() => {}}
           style={{
             background: 'none',
             border: 'none',
@@ -217,7 +229,7 @@ export function StoreFooter() {
           </div>
           <div style={{ fontSize: 14, color: '#d9ccd3', lineHeight: 1.6 }}>
             Your Beauty, Your Way.<br />
-            Skincare & makeup that truly understands your skin.
+            Skincare &amp; makeup that truly understands your skin.
           </div>
         </div>
         <div>
@@ -233,11 +245,9 @@ export function StoreFooter() {
         <div>
           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 16 }}>Payment Method</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {['BCA', 'BNI', 'BRI', 'Mandiri', 'Visa', 'Mastercard', 'GoPay', 'OVO', 'DANA'].length > 0 && (
-              <div style={{ fontSize: 14, color: '#d9ccd3' }}>
-                Bank BNI, BCA, BRI, Mandiri, Visa, Mastercard, GoPay, OVO, DANA
-              </div>
-            )}
+            <div style={{ fontSize: 14, color: '#d9ccd3' }}>
+              Bank BNI, BCA, BRI, Mandiri, Visa, Mastercard, GoPay, OVO, DANA
+            </div>
           </div>
         </div>
         <div>

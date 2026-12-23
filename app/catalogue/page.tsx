@@ -2,15 +2,17 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState, Suspense } from 'react';
+import { useState, Suspense, useEffect, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
-import { PRODUCTS, Product } from '@/lib/products';
+import { PRODUCTS, Product, getAllProducts, isOutOfStock } from '@/lib/products';
 import { filterProducts, getCategoryMap } from '@/lib/filterProducts';
+import { useToast } from '@/app/_components/StoreUX';
 
 function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'skincare' }) {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { toast } = useToast();
   const initialQuery = searchParams.get('q') || '';
   const subParam = searchParams.get('sub') || '';
   const source = searchParams.get('source') || '';
@@ -23,12 +25,17 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
   const [openGroup, setOpenGroup] = useState<string>('');
   const [page, setPage] = useState(1);
 
+  // Produk gabungan static + admin (dibaca di client setelah mount)
+  const [products, setProducts] = useState<Product[]>(PRODUCTS);
+  useEffect(() => {
+    setProducts(getAllProducts());
+  }, []);
+
   const categoryMap = getCategoryMap(categoryFilter);
   const filterGroups = Object.keys(categoryMap);
 
-  /* Fuzzy aktif kecuali datang dari brand/kategori */
   const { products: baseProducts, correctedQuery } = filterProducts({
-    products: PRODUCTS,
+    products,
     category: categoryFilter,
     query: initialQuery,
     fuzzy: source !== 'brand' && source !== 'category',
@@ -58,6 +65,14 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
     resetAll();
     setSortBy('default');
     router.replace(categoryFilter ? `/categories/${categoryFilter}` : '/catalogue');
+  };
+
+  const handleOutOfStockClick = (product: Product) => {
+    toast({
+      tone: 'error',
+      title: 'Out of stock',
+      message: `${product.brand} · ${product.name} is currently unavailable.`,
+    });
   };
 
   return (
@@ -182,7 +197,6 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
             })}
           </div>
 
-          {/* Price & Ratings Box */}
           <div
             style={{
               backgroundColor: '#e5dce2',
@@ -251,7 +265,6 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
         <StoreHeader />
 
         <main style={{ marginTop: 151, padding: '36px 60px 60px 60px', flex: 1 }}>
-          {/* Breadcrumb */}
           <div
             style={{
               fontFamily: "'Montserrat', sans-serif",
@@ -271,7 +284,6 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
             {initialQuery ? ` / "${initialQuery}"` : ''}
           </div>
 
-          {/* Banner koreksi fuzzy */}
           {correctedQuery && (
             <div
               style={{
@@ -312,7 +324,6 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
             </div>
           )}
 
-          {/* Sort By */}
           <div
             style={{
               display: 'flex',
@@ -350,7 +361,6 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
             </select>
           </div>
 
-          {/* Product Grid */}
           {displayList.length === 0 ? (
             <div style={{ padding: '60px 0', textAlign: 'center', color: '#665b63', fontSize: 20 }}>
               <div style={{ marginBottom: 16 }}>No products matched your filters.</div>
@@ -380,70 +390,119 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
                 marginBottom: 48,
               }}
             >
-              {displayList.map((product, i) => (
-                <Link
-                  key={`${product.id}-${i}`}
-                  href={`/products/${product.id}`}
-                  style={{
-                    backgroundColor: '#fcfbfd',
-                    borderRadius: 10,
-                    padding: 12,
-                    textDecoration: 'none',
-                    display: 'block',
-                  }}
-                >
-                  <div style={{ position: 'relative', width: '100%', height: 220, marginBottom: 14 }}>
-                    <Image
-                      src={product.image}
-                      alt={product.name}
-                      fill
-                      style={{ objectFit: 'contain' }}
-                      onError={e => {
-                        const target = e.currentTarget as HTMLImageElement;
-                        if (!target.src.endsWith('/images/product-img.png')) {
-                          target.src = '/images/product-img.png';
-                        }
-                      }}
-                    />
-                  </div>
-                  <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 22, color: '#1f181d' }}>
-                    {product.brand}
-                  </div>
-                  <div
-                    style={{
-                      fontFamily: "'Montserrat', sans-serif",
-                      fontSize: 18,
-                      color: '#1f181d',
-                      marginBottom: 10,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {product.shortName}
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 22, color: '#6d3b47' }}>
-                      {product.priceFormatted}
-                    </span>
-                    <span
+              {displayList.map((product, i) => {
+                const outOfStock = isOutOfStock(product);
+                const cardInner = (
+                  <>
+                    <div style={{ position: 'relative', width: '100%', height: 220, marginBottom: 14 }}>
+                      <Image
+                        src={product.image}
+                        alt={product.name}
+                        fill
+                        style={{ objectFit: 'contain', opacity: outOfStock ? 0.45 : 1 }}
+                        onError={e => {
+                          const target = e.currentTarget as HTMLImageElement;
+                          if (!target.src.endsWith('/images/product-img.png')) {
+                            target.src = '/images/product-img.png';
+                          }
+                        }}
+                      />
+                      {outOfStock && (
+                        <span
+                          style={{
+                            position: 'absolute',
+                            top: 8,
+                            right: 8,
+                            backgroundColor: '#a63d4b',
+                            color: '#fcfbfd',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            padding: '4px 10px',
+                            borderRadius: 20,
+                          }}
+                        >
+                          Out of stock
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 22, color: '#1f181d' }}>
+                      {product.brand}
+                    </div>
+                    <div
                       style={{
-                        fontSize: 13,
-                        color: '#8c8484',
-                        border: '1px solid #ece8e8',
-                        borderRadius: 10,
-                        padding: '3px 8px',
+                        fontFamily: "'Montserrat', sans-serif",
+                        fontSize: 18,
+                        color: '#1f181d',
+                        marginBottom: 10,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
                       }}
                     >
-                      {product.volume}
-                    </span>
-                  </div>
-                </Link>
-              ))}
+                      {product.shortName}
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 600, fontSize: 22, color: '#6d3b47' }}>
+                        {product.priceFormatted}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 13,
+                          color: '#8c8484',
+                          border: '1px solid #ece8e8',
+                          borderRadius: 10,
+                          padding: '3px 8px',
+                        }}
+                      >
+                        {product.volume}
+                      </span>
+                    </div>
+                  </>
+                );
+
+                if (outOfStock) {
+                  return (
+                    <button
+                      key={`${product.id}-${i}`}
+                      type="button"
+                      onClick={() => handleOutOfStockClick(product)}
+                      aria-disabled="true"
+                      style={{
+                        backgroundColor: '#fcfbfd',
+                        borderRadius: 10,
+                        padding: 12,
+                        textAlign: 'left',
+                        border: '1px solid #ece8e8',
+                        cursor: 'not-allowed',
+                        display: 'block',
+                        width: '100%',
+                        opacity: 0.9,
+                      }}
+                    >
+                      {cardInner}
+                    </button>
+                  );
+                }
+
+                return (
+                  <Link
+                    key={`${product.id}-${i}`}
+                    href={`/products/${product.id}`}
+                    style={{
+                      backgroundColor: '#fcfbfd',
+                      borderRadius: 10,
+                      padding: 12,
+                      textDecoration: 'none',
+                      display: 'block',
+                    }}
+                  >
+                    {cardInner}
+                  </Link>
+                );
+              })}
             </div>
           )}
 
-          {/* Pagination */}
           <div
             style={{
               display: 'flex',
@@ -454,7 +513,7 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
             }}
           >
             <span style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 18, color: '#1f181d' }}>
-              {displayList.length === 0 ? '0 - 0' : `1 - ${displayList.length}`} dari {PRODUCTS.length}
+              {displayList.length === 0 ? '0 - 0' : `1 - ${displayList.length}`} dari {products.length}
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 18 }}>
               <span style={{ color: '#c4bbc0' }}>&laquo; &lsaquo;</span>
