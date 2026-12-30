@@ -997,9 +997,10 @@ export default function QuizPage() {
     const timeoutId = window.setTimeout(() => controller.abort(), 15000);
 
     try {
-      const response = await fetch('/api/quiz/recommendations', {
+      const response = await fetch('/api/quiz/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify({ quizType, answers }),
         signal: controller.signal,
       });
@@ -1010,7 +1011,8 @@ export default function QuizPage() {
         throw new Error(`Failed to fetch recommendations (${response.status})`);
       }
 
-      const data = await response.json();
+      const payload = await response.json();
+      const data = payload?.data ?? payload;
       if (!data || !Array.isArray(data.recommendations)) {
         throw new Error('Invalid recommendation format');
       }

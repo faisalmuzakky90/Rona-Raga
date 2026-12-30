@@ -5,8 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useParams } from 'next/navigation';
 import {
-  getAllOrders,
-  updateOrderInStorage,
+  AdminOrder,
   ORDER_STATUS_LABEL,
   ORDER_STATUS_COLOR,
 } from '@/lib/orderStore';
@@ -26,6 +25,7 @@ const NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
 export default function AdminOrderDetailPage() {
   const params = useParams<{ id: string }>();
   const { toast } = useToast();
+  const [order, setOrder] = useState<AdminOrder | null>(null);
   const [mounted, setMounted] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -36,15 +36,26 @@ export default function AdminOrderDetailPage() {
     return { userId: raw.slice(0, idx), orderNumber: raw.slice(idx + 2) };
   }, [params?.id]);
 
-  const order = useMemo(() => {
-    const all = getAllOrders();
-    return all.find(o => o.userId === userId && o.orderNumber === orderNumber) || null;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, orderNumber, refreshKey]);
-
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderNumber)}`, {
+          credentials: 'same-origin',
+        });
+        const json = await res.json();
+        if (active) {
+          setOrder(res.ok && json?.success ? json.data.order : null);
+        }
+      } catch {
+        if (active) setOrder(null);
+      }
+      if (active) setMounted(true);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [orderNumber, refreshKey]);
 
   const [nextStatus, setNextStatus] = useState<OrderStatus | ''>('');
   const [trackingNumber, setTrackingNumber] = useState('');
@@ -78,29 +89,41 @@ export default function AdminOrderDetailPage() {
   const stColor = ORDER_STATUS_COLOR[st];
   const options = NEXT_STATUS[st] || [];
 
-  const handleUpdate = () => {
+  const handleUpdate = async () => {
     if (!nextStatus) {
       toast({ tone: 'error', title: 'Pick a next status first' });
       return;
     }
-    const patch: any = { status: nextStatus };
+    const payload: Record<string, string> = { status: nextStatus };
     if (nextStatus === 'shipped') {
-      patch.trackingNumber = trackingNumber.trim();
-      patch.courier = courier.trim();
+      payload.trackingNumber = trackingNumber.trim();
+      payload.courier = courier.trim();
     }
-    const ok = updateOrderInStorage(userId, orderNumber, patch, { by: 'admin', note: note.trim() || undefined });
-    if (!ok) {
+    if (note.trim()) payload.note = note.trim();
+
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderNumber)}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        toast({ tone: 'error', title: 'Failed to update order', message: json?.message });
+        return;
+      }
+      toast({
+        tone: 'success',
+        title: 'Order updated',
+        message: `Status → ${ORDER_STATUS_LABEL[nextStatus]}`,
+      });
+      setNextStatus('');
+      setNote('');
+      setRefreshKey(k => k + 1);
+    } catch {
       toast({ tone: 'error', title: 'Failed to update order' });
-      return;
     }
-    toast({
-      tone: 'success',
-      title: 'Order updated',
-      message: `Status → ${ORDER_STATUS_LABEL[nextStatus]}`,
-    });
-    setNextStatus('');
-    setNote('');
-    setRefreshKey(k => k + 1);
   };
 
   return (

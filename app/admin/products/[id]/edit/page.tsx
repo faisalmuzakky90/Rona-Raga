@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { PRODUCTS, Product, getAdminProducts } from '@/lib/products';
+import { PRODUCTS, Product, normalizeApiProduct } from '@/lib/products';
 import { ProductForm } from '@/components/admin/ProductForm';
 
 export default function EditProductPage() {
@@ -12,11 +12,28 @@ export default function EditProductPage() {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const adminList = getAdminProducts();
-    const adminMatch = adminList.find(p => p.id === params?.id);
-    const staticMatch = PRODUCTS.find(p => p.id === params?.id);
-    setProduct(adminMatch || staticMatch || null);
-    setMounted(true);
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/admin/products', { credentials: 'same-origin' });
+        const json = await res.json();
+        if (active && res.ok && json?.success && Array.isArray(json.data)) {
+          const match = json.data.map(normalizeApiProduct).find((p: Product) => p.id === params?.id);
+          if (match) {
+            setProduct(match);
+            setMounted(true);
+            return;
+          }
+        }
+      } catch {}
+      if (active) {
+        setProduct(PRODUCTS.find(p => p.id === params?.id) || null);
+        setMounted(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, [params?.id]);
 
   if (!mounted) {

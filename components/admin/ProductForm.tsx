@@ -8,7 +8,7 @@ import {
   formValuesToProduct,
   productToFormValues,
 } from '@/lib/adminValidation';
-import { Product, saveAdminProducts, getAdminProducts } from '@/lib/products';
+import { Product } from '@/lib/products';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { useToast } from '@/app/_components/StoreUX';
@@ -26,7 +26,7 @@ export function ProductForm({ existing }: { existing?: Product }) {
     if (errors[key]) setErrors(prev => ({ ...prev, [key]: '' }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs = validateProductForm(values);
     setErrors(errs);
@@ -36,16 +36,36 @@ export function ProductForm({ existing }: { existing?: Product }) {
     }
 
     const product = formValuesToProduct(values);
-    const adminList = getAdminProducts();
-    const next = [...adminList.filter(p => p.id !== product.id), product];
-    saveAdminProducts(next);
+    const url = existing
+      ? `/api/admin/products/${encodeURIComponent(existing.id)}`
+      : '/api/admin/products';
 
-    toast({
-      tone: 'success',
-      title: existing ? 'Product updated' : 'Product added',
-      message: `${product.brand} · ${product.name}`,
-    });
-    router.push('/admin/products');
+    try {
+      const res = await fetch(url, {
+        method: existing ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(product),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        toast({
+          tone: 'error',
+          title: 'Failed to save product',
+          message: json?.message || 'Please check your inputs.',
+        });
+        return;
+      }
+
+      toast({
+        tone: 'success',
+        title: existing ? 'Product updated' : 'Product added',
+        message: `${product.brand} · ${product.name}`,
+      });
+      router.push('/admin/products');
+    } catch {
+      toast({ tone: 'error', title: 'Network error while saving product' });
+    }
   };
 
   const inputStyle = (key: string) => ({

@@ -6,8 +6,6 @@ import Image from 'next/image';
 import {
   PRODUCTS,
   Product,
-  getAdminProducts,
-  saveAdminProducts,
   formatRupiah,
 } from '@/lib/products';
 import { useToast } from '@/app/_components/StoreUX';
@@ -19,15 +17,22 @@ export default function AdminProductsPage() {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'draft' | 'archived'>('all');
 
-  useEffect(() => {
-    setAdminProducts(getAdminProducts());
+  const loadProducts = async () => {
+    try {
+      const res = await fetch('/api/admin/products', { credentials: 'same-origin' });
+      const json = await res.json();
+      if (res.ok && json?.success && Array.isArray(json.data)) {
+        setAdminProducts(json.data);
+      }
+    } catch {}
     setMounted(true);
+  };
+
+  useEffect(() => {
+    void loadProducts();
   }, []);
 
-  const merged: Product[] = useMemo(() => {
-    const adminIds = new Set(adminProducts.map(p => p.id));
-    return PRODUCTS.filter(p => !adminIds.has(p.id)).concat(adminProducts);
-  }, [adminProducts]);
+  const merged: Product[] = adminProducts;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -43,39 +48,52 @@ export default function AdminProductsPage() {
     });
   }, [merged, query, statusFilter]);
 
-  const handleDelete = (p: Product) => {
+  const handleDelete = async (p: Product) => {
     const isStatic = PRODUCTS.some(sp => sp.id === p.id);
-    if (isStatic) {
-      // Soft delete: set archived di admin products (override static)
-      const next = [...adminProducts.filter(x => x.id !== p.id), { ...p, status: 'archived' as const }];
-      saveAdminProducts(next);
-      setAdminProducts(next);
+    try {
+      const res = await fetch(`/api/admin/products/${encodeURIComponent(p.id)}`, {
+        method: isStatic ? 'PATCH' : 'DELETE',
+        headers: isStatic ? { 'Content-Type': 'application/json' } : undefined,
+        credentials: 'same-origin',
+        body: isStatic ? JSON.stringify({ status: 'archived' }) : undefined,
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => null);
+        toast({ tone: 'error', title: 'Action failed', message: json?.message || 'Could not update product.' });
+        return;
+      }
+      await loadProducts();
       toast({
         tone: 'info',
-        title: 'Archived',
-        message: `${p.brand} · ${p.name} is now archived (hidden from store).`,
+        title: isStatic ? 'Archived' : 'Product deleted',
+        message: `${p.brand} · ${p.name}`,
       });
-      return;
+    } catch {
+      toast({ tone: 'error', title: 'Network error' });
     }
-    const next = adminProducts.filter(x => x.id !== p.id);
-    saveAdminProducts(next);
-    setAdminProducts(next);
-    toast({
-      tone: 'info',
-      title: 'Product deleted',
-      message: `${p.brand} · ${p.name}`,
-    });
   };
 
-  const handleRestore = (p: Product) => {
-    const next = adminProducts.filter(x => x.id !== p.id);
-    saveAdminProducts(next);
-    setAdminProducts(next);
-    toast({
-      tone: 'success',
-      title: 'Restored',
-      message: `${p.brand} · ${p.name} is active again.`,
-    });
+  const handleRestore = async (p: Product) => {
+    try {
+      const res = await fetch(`/api/admin/products/${encodeURIComponent(p.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ status: 'active' }),
+      });
+      if (!res.ok) {
+        toast({ tone: 'error', title: 'Restore failed' });
+        return;
+      }
+      await loadProducts();
+      toast({
+        tone: 'success',
+        title: 'Restored',
+        message: `${p.brand} · ${p.name} is active again.`,
+      });
+    } catch {
+      toast({ tone: 'error', title: 'Network error' });
+    }
   };
 
   return (
