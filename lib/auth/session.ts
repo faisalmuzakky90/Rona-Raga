@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
+import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/server';
+import { getSupabaseEnv } from '@/lib/supabase/env';
 
 export type AppRole = 'user' | 'admin';
 
@@ -13,6 +15,22 @@ export interface AuthProfile {
   gender: string;
   role: AppRole;
   created_at: string;
+}
+
+export async function getProfileWithToken(accessToken: string, userId: string) {
+  const { url, key } = getSupabaseEnv();
+  const authedClient = createSupabaseClient(url, key, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { headers: { Authorization: `Bearer ${accessToken}` } },
+  });
+
+  const { data, error } = await authedClient
+    .from('profiles')
+    .select('id, email, username, name, phone, dob, gender, role, created_at')
+    .eq('id', userId)
+    .maybeSingle<AuthProfile>();
+
+  return { profile: data, error };
 }
 
 export async function getCurrentUser() {
