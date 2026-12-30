@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 
 export interface CartItem {
   id: string;
+  cartItemId?: string;
   brand: string;
   name: string;
   shade?: string;
@@ -128,9 +129,21 @@ interface StoreContextType {
     name?: string,
     password?: string
   ) => { ok: boolean; error?: string };
+  loginWithApi: (
+    email: string,
+    password: string
+  ) => Promise<{ ok: boolean; error?: string; user?: UserProfile }>;
+  signupWithApi: (payload: {
+    email: string;
+    password: string;
+    name: string;
+    username?: string;
+    phone?: string;
+  }) => Promise<{ ok: boolean; error?: string; needsEmailConfirmation?: boolean }>;
   logout: () => void;
   deleteAccount: () => void;
   updateUserProfile: (data: Partial<UserProfile>) => void;
+  refreshOrders: () => Promise<void>;
 
   addresses: Address[];
   selectedAddressId: string;
@@ -153,6 +166,10 @@ interface StoreContextType {
   paymentFee: number;
   total: number;
   placeOrder: (paymentMethod?: string, address?: Address) => Order | null;
+  placeOrderWithApi: (
+    paymentMethod: string,
+    address?: Address
+  ) => Promise<{ ok: boolean; order?: Order; error?: string }>;
   lastOrder: Order | null;
   orders: Order[];
 
@@ -252,107 +269,116 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [hydrated, setHydrated] = useState(false);
 
-  useEffect(() => {
-    try {
-      const savedAuth = localStorage.getItem(LS_AUTH);
-      const savedUser = localStorage.getItem(LS_USER);
+  const mapApiCartItems = (items: any[]): CartItem[] =>
+    items.map(item => ({
+      id: item.product_id,
+      cartItemId: item.id,
+      brand: item.product?.brand ?? '',
+      name: item.product?.name ?? '',
+      shade: item.shade || undefined,
+      price: item.product?.price ?? 0,
+      originalPrice: item.product?.original_price ?? undefined,
+      discount: item.product?.discount ?? undefined,
+      qty: item.qty,
+      selected: Boolean(item.selected),
+      image: item.product?.image ?? '/images/product-img.png',
+    }));
 
-      if (savedAuth === 'true' && savedUser) {
-        const parsedUser: UserProfile = JSON.parse(savedUser);
-        const safeUser: UserProfile = { ...EMPTY_USER, ...parsedUser };
-        // Kalau user lama belum punya role, cek dari email
-        if (!parsedUser.role) {
-          safeUser.role = isAdminEmail(safeUser.email) ? 'admin' : 'user';
+  const loadAddressesAndOrders = async () => {
+    try {
+      const [addrRes, ordRes, cartRes] = await Promise.all([
+        fetch('/api/addresses', { credentials: 'same-origin' }),
+        fetch('/api/orders', { credentials: 'same-origin' }),
+        fetch('/api/cart', { credentials: 'same-origin' }),
+      ]);
+      if (addrRes.ok) {
+        const addrJson = await addrRes.json();
+        if (addrJson?.success && addrJson.data) {
+          const list: Address[] = addrJson.data.addresses ?? [];
+          setAddresses(list);
+          setSelectedAddressId(addrJson.data.selectedAddressId || list[0]?.id || '');
         }
-        setIsLoggedIn(true);
-        setUser(safeUser);
-        const id = normalizeId(safeUser.email || safeUser.phone || '');
-        setAccountId(id);
-      } else {
-        setIsLoggedIn(false);
-        setUser(EMPTY_USER);
-        setCart([]);
-        setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
-        setLastOrder(null);
-        setOrders([]);
-        setAddresses([]);
-        setSelectedAddressId('');
+      }
+      if (ordRes.ok) {
+        const ordJson = await ordRes.json();
+        if (ordJson?.success && ordJson.data) {
+          const list: Order[] = (ordJson.data.orders ?? []).map(normalizeOrder);
+          setOrders(list);
+          setLastOrder(list[0] ?? null);
+        }
+      }
+      if (cartRes.ok) {
+        const cartJson = await cartRes.json();
+        if (cartJson?.success && cartJson.data?.items) {
+          setCart(mapApiCartItems(cartJson.data.items));
+        }
       }
     } catch {}
-    setHydrated(true);
-  }, []);
+  };
+
+  const refreshOrders = async () => {
+    try {
+      const ordRes = await fetch('/api/orders', { credentials: 'same-origin' });
+      if (!ordRes.ok) return;
+      const ordJson = await ordRes.json();
+      if (ordJson?.success && ordJson.data) {
+        const list: Order[] = (ordJson.data.orders ?? []).map(normalizeOrder);
+        setOrders(list);
+        setLastOrder(list[0] ?? null);
+      }
+    } catch {}
+  };
 
   useEffect(() => {
-    if (!hydrated) return;
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/profile', { credentials: 'same-origin' });
+        if (!active) return;
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.success && json.data?.user) {
+            const apiUser: UserProfile = { ...EMPTY_USER, ...json.data.user };
+            setIsLoggedIn(true);
+            setUser(apiUser);
+            setAccountId(normalizeId(apiUser.email || apiUser.phone || ''));
+            await loadAddressesAndOrders();
+            setHydrated(true);
+            return;
+          }
+        }
+      } catch {}
 
-    if (!accountId) {
+      if (!active) return;
+      setIsLoggedIn(false);
       setUser(EMPTY_USER);
+      setAccountId('');
       setCart([]);
       setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
       setLastOrder(null);
       setOrders([]);
       setAddresses([]);
       setSelectedAddressId('');
-      return;
-    }
+      setHydrated(true);
+    })();
 
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated || !accountId) return;
     try {
-      const savedProfile = localStorage.getItem(keyProfile(accountId));
-      if (savedProfile) {
-        const parsed = JSON.parse(savedProfile);
-        const safe: UserProfile = { ...EMPTY_USER, ...parsed };
-        if (!parsed.role) {
-          safe.role = isAdminEmail(safe.email) ? 'admin' : 'user';
-        }
-        setUser(safe);
-      } else {
-        const base: UserProfile = {
-          ...EMPTY_USER,
-          email: accountId,
-          role: isAdminEmail(accountId) ? 'admin' : 'user',
-          memberSince: new Date().toLocaleDateString('en-GB', {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-          }),
-        };
-        setUser(base);
-        localStorage.setItem(keyProfile(accountId), JSON.stringify(base));
-      }
-
       const savedBeauty = localStorage.getItem(keyBeauty(accountId));
-      const savedCart = localStorage.getItem(keyCart(accountId));
-      const savedOrder = localStorage.getItem(keyOrder(accountId));
-      const savedOrders = localStorage.getItem(keyOrders(accountId));
-      const savedAddresses = localStorage.getItem(keyAddresses(accountId));
-      const savedSelectedAddr = localStorage.getItem(keySelectedAddress(accountId));
-
-      setCart(savedCart ? JSON.parse(savedCart) : []);
       if (savedBeauty) {
         const parsed = JSON.parse(savedBeauty);
         setBeautyProfile({ ...DEFAULT_BEAUTY_PROFILE, ...parsed });
       } else {
         setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
       }
-      setLastOrder(savedOrder ? normalizeOrder(JSON.parse(savedOrder)) : null);
-      setOrders(savedOrders ? (JSON.parse(savedOrders) as any[]).map(normalizeOrder) : []);
-
-      const parsedAddresses: Address[] = savedAddresses ? JSON.parse(savedAddresses) : [];
-      setAddresses(parsedAddresses);
-      if (savedSelectedAddr && parsedAddresses.some(a => a.id === savedSelectedAddr)) {
-        setSelectedAddressId(savedSelectedAddr);
-      } else if (parsedAddresses.length > 0) {
-        setSelectedAddressId(parsedAddresses[0].id);
-      } else {
-        setSelectedAddressId('');
-      }
     } catch {
-      setCart([]);
       setBeautyProfile(DEFAULT_BEAUTY_PROFILE);
-      setLastOrder(null);
-      setOrders([]);
-      setAddresses([]);
-      setSelectedAddressId('');
     }
   }, [accountId, hydrated]);
 
@@ -421,7 +447,66 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return { ok: true };
   };
 
+  const loginWithApi = async (
+    email: string,
+    password: string
+  ): Promise<{ ok: boolean; error?: string; user?: UserProfile }> => {
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ email, password }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        return { ok: false, error: json?.message || 'Sign in failed.' };
+      }
+      const apiUser: UserProfile = { ...EMPTY_USER, ...json.data.user };
+      setIsLoggedIn(true);
+      setUser(apiUser);
+      setAccountId(normalizeId(apiUser.email || apiUser.phone || ''));
+      await loadAddressesAndOrders();
+      return { ok: true, user: apiUser };
+    } catch {
+      return { ok: false, error: 'Network error while signing in.' };
+    }
+  };
+
+  const signupWithApi = async (payload: {
+    email: string;
+    password: string;
+    name: string;
+    username?: string;
+    phone?: string;
+  }): Promise<{ ok: boolean; error?: string; needsEmailConfirmation?: boolean }> => {
+    try {
+      const res = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        return { ok: false, error: json?.message || 'Failed to create account.' };
+      }
+      const needsEmailConfirmation = Boolean(json.data?.needsEmailConfirmation);
+      if (!needsEmailConfirmation && json.data?.user) {
+        const apiUser: UserProfile = { ...EMPTY_USER, ...json.data.user };
+        setIsLoggedIn(true);
+        setUser(apiUser);
+        setAccountId(normalizeId(apiUser.email || apiUser.phone || ''));
+        await loadAddressesAndOrders();
+      }
+      return { ok: true, needsEmailConfirmation };
+    } catch {
+      return { ok: false, error: 'Network error while creating account.' };
+    }
+  };
+
   const logout = () => {
+    void fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
     setIsLoggedIn(false);
     setAccountId('');
     setUser(EMPTY_USER);
@@ -434,6 +519,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const deleteAccount = () => {
+    void fetch('/api/account', { method: 'DELETE', credentials: 'same-origin' }).catch(() => {});
     try {
       if (accountId) {
         localStorage.removeItem(keyProfile(accountId));
@@ -460,21 +546,49 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const updateUserProfile = (data: Partial<UserProfile>) => {
     setUser(prev => ({ ...prev, ...data }));
+    void fetch('/api/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(data),
+    }).catch(() => {});
   };
 
   const addAddress = (addr: Omit<Address, 'id'>): Address => {
-    const id = `addr-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-    const newAddr: Address = { ...addr, id };
+    const tempId = `addr-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const newAddr: Address = { ...addr, id: tempId };
     setAddresses(prev => {
       const next = [...prev, newAddr];
-      if (!selectedAddressId) setSelectedAddressId(id);
+      if (!selectedAddressId) setSelectedAddressId(tempId);
       return next;
     });
+    void (async () => {
+      try {
+        const res = await fetch('/api/addresses', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify(addr),
+        });
+        const json = await res.json();
+        if (res.ok && json?.success && json.data?.address) {
+          const saved: Address & { isSelected?: boolean } = json.data.address;
+          setAddresses(prev => prev.map(a => (a.id === tempId ? saved : a)));
+          if (saved.isSelected) setSelectedAddressId(saved.id);
+        }
+      } catch {}
+    })();
     return newAddr;
   };
 
   const updateAddress = (id: string, data: Partial<Address>) => {
     setAddresses(prev => prev.map(a => (a.id === id ? { ...a, ...data } : a)));
+    void fetch(`/api/addresses/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(data),
+    }).catch(() => {});
   };
 
   const removeAddress = (id: string) => {
@@ -485,10 +599,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       return next;
     });
+    void fetch(`/api/addresses/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      credentials: 'same-origin',
+    }).catch(() => {});
   };
 
   const selectAddress = (id: string) => {
     setSelectedAddressId(id);
+    void fetch(`/api/addresses/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ isSelected: true }),
+    }).catch(() => {});
+  };
+
+  const syncCartFromResponse = (json: any) => {
+    if (json?.success && Array.isArray(json.data?.items)) {
+      setCart(mapApiCartItems(json.data.items));
+    }
   };
 
   const addToCart = (item: Omit<CartItem, 'selected'>) => {
@@ -503,40 +633,107 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       return [...prev, { ...item, selected: true }];
     });
+    if (isLoggedIn) {
+      void (async () => {
+        try {
+          const res = await fetch('/api/cart', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+              productId: item.id,
+              shade: item.shade ?? '',
+              qty: item.qty,
+              selected: true,
+            }),
+          });
+          if (res.ok) syncCartFromResponse(await res.json());
+        } catch {}
+      })();
+    }
   };
 
   const updateQty = (id: string, delta: number, shade?: string) => {
+    const target = cart.find(c => isSameItem(c, id, shade));
+    const nextQty = target ? Math.max(1, target.qty + delta) : 1;
     setCart(prev =>
       prev.map(c => (isSameItem(c, id, shade) ? { ...c, qty: Math.max(1, c.qty + delta) } : c))
     );
+    if (isLoggedIn && target?.cartItemId) {
+      void (async () => {
+        try {
+          const res = await fetch(`/api/cart/items/${encodeURIComponent(target.cartItemId!)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ qty: nextQty }),
+          });
+          if (res.ok) syncCartFromResponse(await res.json());
+        } catch {}
+      })();
+    }
   };
 
   const removeItem = (id: string, shade?: string) => {
+    const target = cart.find(c => isSameItem(c, id, shade));
     setCart(prev => prev.filter(c => !isSameItem(c, id, shade)));
+    if (isLoggedIn && target?.cartItemId) {
+      void (async () => {
+        try {
+          const res = await fetch(`/api/cart/items/${encodeURIComponent(target.cartItemId!)}`, {
+            method: 'DELETE',
+            credentials: 'same-origin',
+          });
+          if (res.ok) syncCartFromResponse(await res.json());
+        } catch {}
+      })();
+    }
   };
 
   const restoreItem = (item: CartItem) => {
-    setCart(prev => {
-      const exists = prev.find(c => c.id === item.id && c.shade === item.shade);
-      if (exists) {
-        return prev.map(c =>
-          c.id === item.id && c.shade === item.shade ? { ...c, qty: c.qty + item.qty } : c
-        );
-      }
-      return [...prev, item];
-    });
+    addToCart(item);
   };
 
   const toggleSelect = (id: string, shade?: string) => {
+    const target = cart.find(c => isSameItem(c, id, shade));
+    const nextSelected = target ? !target.selected : true;
     setCart(prev => prev.map(c => (isSameItem(c, id, shade) ? { ...c, selected: !c.selected } : c)));
+    if (isLoggedIn && target?.cartItemId) {
+      void fetch(`/api/cart/items/${encodeURIComponent(target.cartItemId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ selected: nextSelected }),
+      }).catch(() => {});
+    }
   };
 
   const toggleSelectAll = (checked: boolean) => {
+    const toUpdate = cart.filter(c => c.selected !== checked && c.cartItemId);
     setCart(prev => prev.map(c => ({ ...c, selected: checked })));
+    if (isLoggedIn) {
+      toUpdate.forEach(c => {
+        void fetch(`/api/cart/items/${encodeURIComponent(c.cartItemId!)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ selected: checked }),
+        }).catch(() => {});
+      });
+    }
   };
 
   const clearSelectedItems = () => {
+    const toDelete = cart.filter(c => c.selected && c.cartItemId);
     setCart(prev => prev.filter(c => !c.selected));
+    if (isLoggedIn) {
+      toDelete.forEach(c => {
+        void fetch(`/api/cart/items/${encodeURIComponent(c.cartItemId!)}`, {
+          method: 'DELETE',
+          credentials: 'same-origin',
+        }).catch(() => {});
+      });
+    }
   };
 
   const selectedItems = cart.filter(c => c.selected);
@@ -544,6 +741,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const shipping = selectedItems.length > 0 ? SHIPPING_FEE : 0;
   const paymentFee = 0;
   const total = subtotal + shipping + paymentFee;
+
+  const placeOrderWithApi = async (
+    paymentMethod: string = 'GoPay',
+    address?: Address
+  ): Promise<{ ok: boolean; order?: Order; error?: string }> => {
+    if (selectedItems.length === 0) {
+      return { ok: false, error: 'Tidak ada item yang dipilih untuk checkout.' };
+    }
+    if (!address) {
+      return { ok: false, error: 'Alamat pengiriman wajib dipilih.' };
+    }
+    try {
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ paymentMethod, address, shipping, paymentFee }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success || !json.data) {
+        return { ok: false, error: json?.message || 'Gagal memproses checkout.' };
+      }
+      const order = normalizeOrder(json.data);
+      setLastOrder(order);
+      setOrders(prev => [order, ...prev]);
+      setCart(prev => prev.filter(c => !c.selected));
+      return { ok: true, order };
+    } catch {
+      return { ok: false, error: 'Terjadi kesalahan jaringan saat checkout.' };
+    }
+  };
 
   const placeOrder = (paymentMethod: string = 'GoPay', address?: Address): Order | null => {
     if (selectedItems.length === 0) return null;
@@ -639,9 +867,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         isAdmin,
         user,
         login,
+        loginWithApi,
+        signupWithApi,
         logout,
         deleteAccount,
         updateUserProfile,
+        refreshOrders,
         addresses,
         selectedAddressId,
         addAddress,
@@ -662,6 +893,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         paymentFee,
         total,
         placeOrder,
+        placeOrderWithApi,
         lastOrder,
         orders,
         updateOrderStatus,

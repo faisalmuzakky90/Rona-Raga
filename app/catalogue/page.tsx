@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useState, Suspense, useEffect, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
-import { PRODUCTS, Product, getAllProducts, isOutOfStock } from '@/lib/products';
+import { PRODUCTS, Product, fetchCatalogProducts, getAllProducts, isOutOfStock } from '@/lib/products';
 import { filterProducts, getCategoryMap } from '@/lib/filterProducts';
 import { useToast } from '@/app/_components/StoreUX';
 
@@ -25,10 +25,16 @@ function CatalogueContent({ categoryFilter }: { categoryFilter?: 'makeup' | 'ski
   const [openGroup, setOpenGroup] = useState<string>('');
   const [page, setPage] = useState(1);
 
-  // Produk gabungan static + admin (dibaca di client setelah mount)
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   useEffect(() => {
+    let active = true;
     setProducts(getAllProducts());
+    void fetchCatalogProducts().then(list => {
+      if (active) setProducts(list);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const categoryMap = getCategoryMap(categoryFilter);

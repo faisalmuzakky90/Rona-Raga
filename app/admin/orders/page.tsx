@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  getAllOrders,
   AdminOrder,
   ORDER_STATUS_LABEL,
   ORDER_STATUS_COLOR,
@@ -18,8 +17,20 @@ export default function AdminOrdersPage() {
   const [query, setQuery] = useState('');
 
   useEffect(() => {
-    setOrders(getAllOrders());
-    setMounted(true);
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/admin/orders', { credentials: 'same-origin' });
+        const json = await res.json();
+        if (active && res.ok && json?.success) {
+          setOrders(json.data.orders ?? []);
+        }
+      } catch {}
+      if (active) setMounted(true);
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const filtered = useMemo(() => {
