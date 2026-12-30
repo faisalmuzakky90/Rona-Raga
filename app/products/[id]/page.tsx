@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useState, Suspense, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
-import { PRODUCTS, Product, getAllProducts, isOutOfStock, formatRupiah } from '@/lib/products';
+import { PRODUCTS, Product, fetchCatalogProducts, getAllProducts, isOutOfStock, formatRupiah } from '@/lib/products';
 import { useStore } from '@/context/StoreContext';
 import { Spinner, useToast } from '@/app/_components/StoreUX';
 
@@ -36,8 +36,15 @@ function ProductDetailContent() {
   const [mounted, setMounted] = useState(false);
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   useEffect(() => {
+    let active = true;
     setMounted(true);
     setProducts(getAllProducts());
+    void fetchCatalogProducts().then(list => {
+      if (active) setProducts(list);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const product = products.find(p => p.id === params?.id) || PRODUCTS[0];

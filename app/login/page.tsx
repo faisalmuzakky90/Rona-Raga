@@ -78,7 +78,7 @@ function useIsNarrow(bp = 1024) {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login } = useStore();
+  const { login, loginWithApi } = useStore();
   const { toast } = useToast();
   const redirect = useSafeRedirect('/profile');
   const isNarrow = useIsNarrow(1024);
@@ -135,13 +135,10 @@ export default function LoginPage() {
     setError('');
     setSubmitting(true);
     try {
-      await new Promise(resolve => window.setTimeout(resolve, 550));
       const trimmed = identifier.trim();
-      const isAdminEmail = trimmed.toLowerCase().endsWith(ADMIN_DOMAIN);
       const normalizedId = trimmed.includes('@') ? trimmed : normalizePhoneForSave(trimmed);
 
-      // login() sekarang return { ok, error } dan menerima password
-      const res = login(normalizedId, undefined, password);
+      const res = await loginWithApi(normalizedId, password);
       if (!res.ok) {
         setSubmitting(false);
         const message = res.error || 'Sign in failed.';
@@ -152,13 +149,13 @@ export default function LoginPage() {
         return;
       }
 
+      const isAdminAccount = res.user?.role === 'admin';
       toast({
         tone: 'success',
-        title: isAdminEmail ? 'Signed in as Admin' : 'Signed in successfully',
-        message: isAdminEmail ? 'Welcome back, Admin Rona Raga!' : 'Welcome back to Rona Raga!',
+        title: isAdminAccount ? 'Signed in as Admin' : 'Signed in successfully',
+        message: isAdminAccount ? 'Welcome back, Admin Rona Raga!' : 'Welcome back to Rona Raga!',
       });
-      // Admin selalu redirect ke /profile (sesuai konfirmasi)
-      router.push(isAdminEmail ? '/profile' : redirect);
+      router.push(isAdminAccount ? '/profile' : redirect);
     } catch {
       setSubmitting(false);
       const message = 'Something went wrong while signing in. Please try again.';
@@ -462,7 +459,10 @@ export default function LoginPage() {
         {/* Google Account */}
         <button
           type="button"
-          onClick={() => setShowGoogleModal(true)}
+          onClick={() => {
+            setSubmitting(true);
+            window.location.href = `/api/auth/google?next=${encodeURIComponent(redirect)}`;
+          }}
           disabled={submitting}
           aria-busy={submitting}
           className="rr-press"

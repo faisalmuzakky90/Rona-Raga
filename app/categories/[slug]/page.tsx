@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useState, Suspense, useMemo, useEffect } from 'react';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
-import { PRODUCTS, Product, getAllProducts, isOutOfStock } from '@/lib/products';
+import { PRODUCTS, Product, fetchCatalogProducts, getAllProducts, isOutOfStock } from '@/lib/products';
 import { filterProducts, getCategoryMap } from '@/lib/filterProducts';
 import { useToast } from '@/app/_components/StoreUX';
 
@@ -20,8 +20,15 @@ function CategorySlugContent() {
   const [mounted, setMounted] = useState(false);
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   useEffect(() => {
+    let active = true;
     setMounted(true);
     setProducts(getAllProducts());
+    void fetchCatalogProducts().then(list => {
+      if (active) setProducts(list);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const [maxPrice, setMaxPrice] = useState(1000000);

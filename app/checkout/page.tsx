@@ -81,7 +81,7 @@ export default function CheckoutPage() {
     selectedAddressId,
     addAddress,
     selectAddress,
-    placeOrder,
+    placeOrderWithApi,
   } = useStore();
   const storedLogin = useStoredLogin();
   const [step, setStep] = useState<CheckoutStep>('delivery');
@@ -185,15 +185,16 @@ export default function CheckoutPage() {
    * Place order: simpan ke StoreContext (rr_orders_<akun>) dengan status 'pending_payment'.
    * Status tidak langsung 'paid' — admin yang validasi (opsi B).
    */
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async () => {
     const placedAt = new Date();
 
-    const saved = placeOrder(selectedPayment.name, selectedAddress || undefined);
-    if (!saved) {
-      // Kalau placeOrder return null (mis. tidak ada selected item), jangan lanjut
+    const res = await placeOrderWithApi(selectedPayment.name, selectedAddress || undefined);
+    if (!res.ok || !res.order) {
+      window.alert(res.error || 'Gagal membuat pesanan. Pastikan keranjang dan alamat valid.');
       return;
     }
 
+    const saved = res.order;
     setPlacedOrder({
       orderNumber: saved.orderNumber,
       placedDate: formatDate(placedAt),
@@ -212,13 +213,17 @@ export default function CheckoutPage() {
   /**
    * Simulate successful payment.
    * Opsi B: status TETAP 'pending_payment' — admin yang ubah ke 'paid' setelah verifikasi.
-   * Di sini cuma bersihkan cart + pindah ke layar sukses.
    */
-  const handleSimulateSuccess = () => {
-    if (selectedItems.length > 0) {
-      clearSelectedItems();
-    } else {
-      orderItems.forEach(i => removeItem(i.id, i.shade));
+  const handleSimulateSuccess = async () => {
+    if (placedOrder?.orderNumber) {
+      try {
+        await fetch(`/api/orders/${encodeURIComponent(placedOrder.orderNumber)}/payment`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ method: selectedPayment.name }),
+        });
+      } catch {}
     }
     setStep('success');
   };

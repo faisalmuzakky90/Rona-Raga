@@ -85,7 +85,7 @@ function useIsNarrow(bp = 1024) {
 
 export default function SignUpPage() {
   const router = useRouter();
-  const { login } = useStore();
+  const { signupWithApi } = useStore();
   const { toast } = useToast();
   const redirect = useSafeRedirect('/profile');
   const isNarrow = useIsNarrow(1024);
@@ -158,12 +158,40 @@ export default function SignUpPage() {
     setError('');
     setSubmitting(true);
     try {
-      await new Promise(resolve => window.setTimeout(resolve, 550));
-
       const trimmedId = identifier.trim();
-      const savedId = trimmedId.includes('@') ? trimmedId : normalizePhoneForSave(trimmedId);
+      if (!trimmedId.includes('@')) {
+        setSubmitting(false);
+        const message = 'Please sign up using a valid email address.';
+        setIdError(message);
+        setError(message);
+        toast({ tone: 'error', title: 'Cannot create account', message });
+        return;
+      }
 
-      login(savedId, name.trim());
+      const res = await signupWithApi({
+        email: trimmedId,
+        password,
+        name: name.trim(),
+      });
+
+      if (!res.ok) {
+        setSubmitting(false);
+        const message = res.error || 'Sign up failed.';
+        setError(message);
+        toast({ tone: 'error', title: 'Sign up failed', message });
+        return;
+      }
+
+      if (res.needsEmailConfirmation) {
+        setSubmitting(false);
+        toast({
+          tone: 'info',
+          title: 'Verify your email',
+          message: 'Account created! Please check your email inbox before signing in.',
+        });
+        router.push(loginHref);
+        return;
+      }
 
       toast({
         tone: 'success',

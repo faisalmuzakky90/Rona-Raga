@@ -256,3 +256,30 @@ export function isOutOfStock(p: Product): boolean {
   // Kalau stock undefined → anggap tersedia (produk lama)
   return typeof p.stock === 'number' && p.stock <= 0;
 }
+
+export function normalizeApiProduct(raw: any): Product {
+  return {
+    ...raw,
+    shortName: raw.shortName ?? raw.short_name ?? raw.name ?? '',
+    subCategory: raw.subCategory ?? raw.sub_category ?? '',
+    priceFormatted: raw.priceFormatted ?? formatRupiah(Number(raw.price ?? 0)),
+    originalPrice: raw.originalPrice ?? raw.original_price ?? undefined,
+    originalPriceFormatted:
+      raw.originalPriceFormatted ??
+      (raw.original_price ? formatRupiah(Number(raw.original_price)) : undefined),
+    reviewCount: raw.reviewCount ?? raw.review_count ?? 0,
+    recommendCount: raw.recommendCount ?? raw.recommend_count ?? 0,
+    howToUse: raw.howToUse ?? raw.how_to_use ?? [],
+  };
+}
+
+export async function fetchCatalogProducts(): Promise<Product[]> {
+  try {
+    const res = await fetch('/api/products', { credentials: 'same-origin' });
+    const json = await res.json();
+    if (res.ok && json?.success && Array.isArray(json.data) && json.data.length > 0) {
+      return json.data.map(normalizeApiProduct);
+    }
+  } catch {}
+  return getAllProducts();
+}
