@@ -286,10 +286,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const loadAddressesAndOrders = async () => {
     try {
-      const [addrRes, ordRes, cartRes] = await Promise.all([
+      const [addrRes, ordRes, cartRes, skinRes, histRes] = await Promise.all([
         fetch('/api/addresses', { credentials: 'same-origin' }),
         fetch('/api/orders', { credentials: 'same-origin' }),
         fetch('/api/cart', { credentials: 'same-origin' }),
+        fetch('/api/skin-profile', { credentials: 'same-origin' }),
+        fetch('/api/quiz/history', { credentials: 'same-origin' }),
       ]);
       if (addrRes.ok) {
         const addrJson = await addrRes.json();
@@ -311,6 +313,66 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const cartJson = await cartRes.json();
         if (cartJson?.success && cartJson.data?.items) {
           setCart(mapApiCartItems(cartJson.data.items));
+        }
+      }
+      if (skinRes.ok) {
+        const skinJson = await skinRes.json();
+        const histJson = histRes.ok ? await histRes.json() : null;
+        const history: any[] = Array.isArray(histJson?.data) ? histJson.data : [];
+        const latestSkin = history.find(
+          h => h.quizType === 'skin-type' || h.quizType === 'shades-and-skin-type'
+        );
+        const latestShade = history.find(
+          h => h.quizType === 'shades' || h.quizType === 'shades-and-skin-type'
+        );
+
+        const sp = skinJson?.data;
+        if (sp || latestSkin || latestShade) {
+          const updatedAt = sp?.updatedAt
+            ? new Date(sp.updatedAt).toLocaleDateString('en-GB', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+              })
+            : '';
+          setBeautyProfile(prev => ({
+            ...prev,
+            concerns: sp?.concerns ?? prev.concerns,
+            sensitivity: sp?.sensitivity ?? prev.sensitivity,
+            ingredientPreferences: sp?.ingredientPreferences ?? prev.ingredientPreferences,
+            environment: sp?.environment ?? prev.environment,
+            skinType: sp?.skinType ?? prev.skinType,
+            updatedAt: updatedAt || prev.updatedAt,
+            hasCompletedSkinTypeQuiz: Boolean(sp?.hasCompletedSkinTypeQuiz || latestSkin),
+            hasCompletedShadeQuiz: Boolean(sp?.hasCompletedShadeQuiz || latestShade),
+            skinTypeResult:
+              sp?.hasCompletedSkinTypeQuiz || latestSkin
+                ? {
+                    concerns: sp?.concerns ?? [],
+                    sensitivity: sp?.sensitivity ?? '',
+                    environment: sp?.environment ?? '',
+                    skinType: sp?.skinType ?? latestSkin?.skinType ?? '',
+                    feeling: sp?.feeling ?? undefined,
+                    updatedAt: updatedAt || prev.updatedAt,
+                    analysis: latestSkin?.analysis ?? prev.skinTypeResult?.analysis,
+                    recommendations:
+                      latestSkin?.recommendations ?? prev.skinTypeResult?.recommendations,
+                    tips: latestSkin?.tips ?? prev.skinTypeResult?.tips,
+                  }
+                : prev.skinTypeResult,
+            shadeResult:
+              sp?.hasCompletedShadeQuiz || latestShade
+                ? {
+                    tone: sp?.tone ?? prev.shadeResult?.tone ?? '',
+                    undertone: sp?.undertone ?? prev.shadeResult?.undertone ?? '',
+                    updatedAt: updatedAt || prev.updatedAt,
+                    analysis: latestShade?.analysis ?? prev.shadeResult?.analysis,
+                    recommendations:
+                      latestShade?.recommendations ?? prev.shadeResult?.recommendations,
+                    tips: latestShade?.tips ?? prev.shadeResult?.tips,
+                  }
+                : prev.shadeResult,
+          }));
         }
       }
     } catch {}
@@ -856,6 +918,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         year: 'numeric',
       }),
     }));
+    if (isLoggedIn) {
+      void fetch('/api/skin-profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(data),
+      }).catch(() => {});
+    }
   };
 
   const isAdmin = isLoggedIn && user.role === 'admin';
