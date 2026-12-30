@@ -15,22 +15,37 @@ const TONE_ORDER = ['Fair', 'Light', 'Medium', 'Tan', 'Deep'] as const;
 
 export function normalizeTone(raw?: string | null): string | null {
   if (!raw) return null;
-  const lower = raw.toLowerCase();
-  if (lower.includes('fair') || lower.includes('very light')) return 'Fair';
-  if (lower.includes('deep') || lower.includes('rich') || lower.includes('dark')) return 'Deep';
-  if (lower.includes('tan') || lower.includes('brown')) return 'Tan';
+  const lower = raw.trim().toLowerCase();
+  if (!lower) return null;
+  // Cek label utama di awal string dulu agar "Medium (medium/tan)" tidak terbaca "Tan"
+  if (lower.startsWith('fair') || lower.includes('very light')) return 'Fair';
+  if (lower.startsWith('deep') || lower.startsWith('rich') || lower.includes('dark')) return 'Deep';
+  if (lower.startsWith('medium')) return 'Medium';
+  if (lower.startsWith('tan')) return 'Tan';
+  if (lower.startsWith('light')) return 'Light';
+  // Fallback substring jika input bebas dari user/API
+  if (lower.includes('fair')) return 'Fair';
+  if (lower.includes('deep') || lower.includes('rich')) return 'Deep';
   if (lower.includes('medium')) return 'Medium';
+  if (lower.includes('tan') || lower.includes('brown')) return 'Tan';
   if (lower.includes('light')) return 'Light';
   return raw.trim() || null;
 }
 
 export function normalizeUndertone(raw?: string | null): string | null {
   if (!raw) return null;
-  const lower = raw.toLowerCase();
+  const lower = raw.trim().toLowerCase();
+  if (!lower) return null;
+  // Cek label utama di awal string dulu agar "Neutral (...between warm and cool)" tidak terbaca "Warm"
+  if (lower.startsWith('neutral') || lower.includes('balanced')) return 'Neutral';
+  if (lower.startsWith('olive')) return 'Olive';
+  if (lower.startsWith('warm')) return 'Warm';
+  if (lower.startsWith('cool')) return 'Cool';
+  // Fallback substring jika input bebas dari user/API
+  if (lower.includes('neutral')) return 'Neutral';
+  if (lower.includes('olive')) return 'Olive';
   if (lower.includes('warm') || lower.includes('yellow') || lower.includes('golden')) return 'Warm';
   if (lower.includes('cool') || lower.includes('red') || lower.includes('blue') || lower.includes('pink')) return 'Cool';
-  if (lower.includes('olive')) return 'Olive';
-  if (lower.includes('neutral') || lower.includes('balanced')) return 'Neutral';
   return raw.trim() || null;
 }
 
