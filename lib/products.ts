@@ -258,18 +258,42 @@ export function isOutOfStock(p: Product): boolean {
 }
 
 export function normalizeApiProduct(raw: any): Product {
+  const price = Number(raw.price ?? 0);
+  const safePrice = Number.isFinite(price) ? price : 0;
+  const rawOriginalPrice = raw.originalPrice ?? raw.original_price;
+  const originalPrice =
+    rawOriginalPrice !== null && rawOriginalPrice !== undefined && Number.isFinite(Number(rawOriginalPrice))
+      ? Number(rawOriginalPrice)
+      : undefined;
+  const normalizedSizes = Array.isArray(raw.sizes)
+    ? raw.sizes
+        .filter((s: any) => s && typeof s === 'object')
+        .map((s: any) => ({
+          label: String(s.label ?? raw.volume ?? ''),
+          price: Number.isFinite(Number(s.price)) ? Number(s.price) : safePrice,
+          originalPrice:
+            s.originalPrice !== null && s.originalPrice !== undefined && Number.isFinite(Number(s.originalPrice))
+              ? Number(s.originalPrice)
+              : undefined,
+        }))
+    : [];
+
   return {
     ...raw,
+    price: safePrice,
     shortName: raw.shortName ?? raw.short_name ?? raw.name ?? '',
     subCategory: raw.subCategory ?? raw.sub_category ?? '',
-    priceFormatted: raw.priceFormatted ?? formatRupiah(Number(raw.price ?? 0)),
-    originalPrice: raw.originalPrice ?? raw.original_price ?? undefined,
+    volume: raw.volume ?? '',
+    sizes: normalizedSizes.length > 0 ? normalizedSizes : undefined,
+    priceFormatted: raw.priceFormatted ?? formatRupiah(safePrice),
+    originalPrice,
     originalPriceFormatted:
-      raw.originalPriceFormatted ??
-      (raw.original_price ? formatRupiah(Number(raw.original_price)) : undefined),
-    reviewCount: raw.reviewCount ?? raw.review_count ?? 0,
-    recommendCount: raw.recommendCount ?? raw.recommend_count ?? 0,
-    howToUse: raw.howToUse ?? raw.how_to_use ?? [],
+      raw.originalPriceFormatted ?? (originalPrice !== undefined ? formatRupiah(originalPrice) : undefined),
+    rating: Number.isFinite(Number(raw.rating)) ? Number(raw.rating) : 0,
+    reviewCount: Number(raw.reviewCount ?? raw.review_count ?? 0) || 0,
+    recommendCount: Number(raw.recommendCount ?? raw.recommend_count ?? 0) || 0,
+    benefits: Array.isArray(raw.benefits) ? raw.benefits : undefined,
+    howToUse: Array.isArray(raw.howToUse ?? raw.how_to_use) ? (raw.howToUse ?? raw.how_to_use) : undefined,
   };
 }
 
