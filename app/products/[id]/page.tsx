@@ -60,10 +60,18 @@ function ProductDetailContent() {
   const [reviewText, setReviewText] = useState('');
   const [reviews, setReviews] = useState(INITIAL_REVIEWS);
 
-  const activeSize = product.sizes
-    ? product.sizes[selectedSize]
-    : { label: product.volume, price: product.price, originalPrice: product.originalPrice };
-  const subtotal = activeSize.price * qty;
+  const sizeOptions =
+    Array.isArray(product?.sizes) && product.sizes.length > 0
+      ? product.sizes
+      : [{ label: product.volume || 'Standard', price: product.price ?? 0, originalPrice: product.originalPrice }];
+  const safeSelectedSize = selectedSize < sizeOptions.length ? selectedSize : 0;
+  const activeSize = sizeOptions[safeSelectedSize] ?? {
+    label: product.volume || 'Standard',
+    price: product.price ?? 0,
+    originalPrice: product.originalPrice,
+  };
+  const activePrice = typeof activeSize.price === 'number' && Number.isFinite(activeSize.price) ? activeSize.price : 0;
+  const subtotal = activePrice * qty;
 
   const addCurrentToCart = () => {
     addToCart({
@@ -197,12 +205,12 @@ function ProductDetailContent() {
                 <span style={{ fontWeight: 700, fontSize: 16 }}>{product.rating}</span>
               </div>
               <div style={{ fontSize: 13, color: '#665b63', marginBottom: 16 }}>
-                {product.recommendCount.toLocaleString('id-ID')} people recommend this · See review
+                {(product.recommendCount ?? 0).toLocaleString('id-ID')} people recommend this · See review
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
                 <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 28, color: '#6d3b47' }}>
-                  {formatRupiah(activeSize.price)}
+                  {formatRupiah(activePrice)}
                 </span>
                 {activeSize.originalPrice && (
                   <span style={{ fontSize: 16, color: '#9b969a', textDecoration: 'line-through' }}>
@@ -225,15 +233,15 @@ function ProductDetailContent() {
               <div style={{ marginBottom: 20 }}>
                 <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 8 }}>Size</div>
                 <div style={{ display: 'flex', gap: 10 }}>
-                  {(product.sizes || [{ label: product.volume, price: product.price }]).map((s, idx) => (
+                  {sizeOptions.map((s, idx) => (
                     <button
-                      key={s.label}
+                      key={`${s.label}-${idx}`}
                       onClick={() => setSelectedSize(idx)}
                       style={{
                         padding: '8px 18px',
                         borderRadius: 6,
-                        border: selectedSize === idx ? '1.5px solid #6d3b47' : '1px solid #d9ccd3',
-                        backgroundColor: selectedSize === idx ? '#f3ebef' : '#fcfbfd',
+                        border: safeSelectedSize === idx ? '1.5px solid #6d3b47' : '1px solid #d9ccd3',
+                        backgroundColor: safeSelectedSize === idx ? '#f3ebef' : '#fcfbfd',
                         fontFamily: "'Montserrat', sans-serif",
                         fontWeight: 600,
                         fontSize: 14,
@@ -404,7 +412,7 @@ function ProductDetailContent() {
             <p style={{ fontSize: 15, lineHeight: 1.7, color: '#1f181d', marginBottom: 14 }}>
               {product.description}
             </p>
-            {product.benefits && (
+            {product.benefits && product.benefits.length > 0 && (
               <>
                 <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>Cocok buat semua jenis kulit.</div>
                 <ul style={{ paddingLeft: 18, fontSize: 14, color: '#665b63', lineHeight: 1.7, marginBottom: 24 }}>
@@ -415,7 +423,7 @@ function ProductDetailContent() {
               </>
             )}
 
-            {product.howToUse && (
+            {product.howToUse && product.howToUse.length > 0 && (
               <>
                 <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 26, marginBottom: 12 }}>
                   How to Use
