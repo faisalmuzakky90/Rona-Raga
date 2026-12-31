@@ -269,7 +269,13 @@ export function normalizeApiProduct(raw: any): Product {
       (raw.original_price ? formatRupiah(Number(raw.original_price)) : undefined),
     reviewCount: raw.reviewCount ?? raw.review_count ?? 0,
     recommendCount: raw.recommendCount ?? raw.recommend_count ?? 0,
-    howToUse: raw.howToUse ?? raw.how_to_use ?? [],
+    sizes: Array.isArray(raw.sizes) && raw.sizes.length > 0 ? raw.sizes : undefined,
+    benefits: Array.isArray(raw.benefits) && raw.benefits.length > 0 ? raw.benefits : undefined,
+    howToUse:
+      Array.isArray(raw.howToUse ?? raw.how_to_use) &&
+      (raw.howToUse ?? raw.how_to_use).length > 0
+        ? (raw.howToUse ?? raw.how_to_use)
+        : undefined,
   };
 }
 
