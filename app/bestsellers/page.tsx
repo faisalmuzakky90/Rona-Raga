@@ -4,7 +4,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
 import { useStore } from '@/context/StoreContext';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { normalizeApiProduct } from '@/lib/products';
 
 // ─── DATA DUMMY (8 Produk per Kategori biar ada 2 Halaman/Slide) ─────
 const DUMMY_MAKEUP = Array.from({ length: 8 }).map((_, i) => ({
@@ -38,6 +39,37 @@ const DUMMY_REVIEWS = Array.from({ length: 6 }).map((_, i) => ({
 export default function BestSellersPage() {
   const { addToCart } = useStore();
   const [addedIndex, setAddedIndex] = useState<number | null>(null);
+  const [makeupList, setMakeupList] = useState(DUMMY_MAKEUP);
+  const [skincareList, setSkincareList] = useState(DUMMY_SKINCARE);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/products?sort=rating', { credentials: 'same-origin' });
+        const json = await res.json();
+        if (active && res.ok && json?.success && Array.isArray(json.data) && json.data.length > 0) {
+          const all = json.data.map(normalizeApiProduct);
+          const toCard = (p: ReturnType<typeof normalizeApiProduct>) => ({
+            id: p.id,
+            brand: p.brand,
+            name: p.shortName,
+            price: p.priceFormatted,
+            volume: p.volume,
+            image: p.image,
+            link: `/products/${p.id}`,
+          });
+          const mk = all.filter((p: ReturnType<typeof normalizeApiProduct>) => p.category === 'makeup').map(toCard);
+          const sc = all.filter((p: ReturnType<typeof normalizeApiProduct>) => p.category === 'skincare').map(toCard);
+          if (mk.length > 0) setMakeupList(mk);
+          if (sc.length > 0) setSkincareList(sc);
+        }
+      } catch {}
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // ─── STATE PAGINATION (CAROUSEL) ───────────────────────────────────
   const [pageMakeup, setPageMakeup] = useState(0);
@@ -50,16 +82,16 @@ export default function BestSellersPage() {
   const ITEMS_REVIEWS = 3;
 
   // Hitung total halaman
-  const totalPagesMakeup = Math.ceil(DUMMY_MAKEUP.length / ITEMS_MAKEUP);
-  const totalPagesSkincare = Math.ceil(DUMMY_SKINCARE.length / ITEMS_SKINCARE);
+  const totalPagesMakeup = Math.ceil(makeupList.length / ITEMS_MAKEUP);
+  const totalPagesSkincare = Math.ceil(skincareList.length / ITEMS_SKINCARE);
   const totalPagesReviews = Math.ceil(DUMMY_REVIEWS.length / ITEMS_REVIEWS);
 
   // Bagi array produk jadi halaman-halaman supaya bisa digeser dengan animasi
   const makeupPages = Array.from({ length: totalPagesMakeup }, (_, p) =>
-    DUMMY_MAKEUP.slice(p * ITEMS_MAKEUP, (p + 1) * ITEMS_MAKEUP)
+    makeupList.slice(p * ITEMS_MAKEUP, (p + 1) * ITEMS_MAKEUP)
   );
   const skincarePages = Array.from({ length: totalPagesSkincare }, (_, p) =>
-    DUMMY_SKINCARE.slice(p * ITEMS_SKINCARE, (p + 1) * ITEMS_SKINCARE)
+    skincareList.slice(p * ITEMS_SKINCARE, (p + 1) * ITEMS_SKINCARE)
   );
   const reviewsPages = Array.from({ length: totalPagesReviews }, (_, p) =>
     DUMMY_REVIEWS.slice(p * ITEMS_REVIEWS, (p + 1) * ITEMS_REVIEWS)

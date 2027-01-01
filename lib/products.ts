@@ -288,12 +288,16 @@ export function normalizeApiProduct(raw: any): Product {
     priceFormatted: raw.priceFormatted ?? formatRupiah(safePrice),
     originalPrice,
     originalPriceFormatted:
-      raw.originalPriceFormatted ?? (originalPrice !== undefined ? formatRupiah(originalPrice) : undefined),
+    raw.originalPriceFormatted ?? (originalPrice !== undefined ? formatRupiah(originalPrice) : undefined),
     rating: Number.isFinite(Number(raw.rating)) ? Number(raw.rating) : 0,
     reviewCount: Number(raw.reviewCount ?? raw.review_count ?? 0) || 0,
     recommendCount: Number(raw.recommendCount ?? raw.recommend_count ?? 0) || 0,
-    benefits: Array.isArray(raw.benefits) ? raw.benefits : undefined,
-    howToUse: Array.isArray(raw.howToUse ?? raw.how_to_use) ? (raw.howToUse ?? raw.how_to_use) : undefined,
+    benefits: Array.isArray(raw.benefits) && raw.benefits.length > 0 ? raw.benefits : undefined,
+    howToUse:
+      Array.isArray(raw.howToUse ?? raw.how_to_use) &&
+      (raw.howToUse ?? raw.how_to_use).length > 0
+        ? (raw.howToUse ?? raw.how_to_use)
+        : undefined,
   };
 }
 

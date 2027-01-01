@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell';
 
 const BRANDS_BY_LETTER: Record<string, string[]> = {
@@ -46,9 +46,50 @@ const RIGHT_LETTERS = ['N', 'P', 'R', 'S', 'T', 'W'];
 export default function BrandsPage() {
   const [brandSearch, setBrandSearch] = useState('');
   const [selectedLetter, setSelectedLetter] = useState<string | null>(null);
+  const [brandsMap, setBrandsMap] = useState<Record<string, string[]>>(BRANDS_BY_LETTER);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/brands', { credentials: 'same-origin' });
+        const json = await res.json();
+        if (active && res.ok && json?.success && Array.isArray(json.data) && json.data.length > 0) {
+          const grouped: Record<string, string[]> = {};
+          for (const b of json.data) {
+            const name = String(b?.name ?? '').trim();
+            if (!name) continue;
+            const first = name[0].toUpperCase();
+            const key = /[A-Z]/.test(first) ? first : '#';
+            if (!grouped[key]) grouped[key] = [];
+            grouped[key].push(name);
+          }
+          if (Object.keys(grouped).length > 0) {
+            setBrandsMap(grouped);
+          }
+        }
+      } catch {}
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const { leftLetters, rightLetters } = useMemo(() => {
+    const keys = Object.keys(brandsMap).sort((a, b) => {
+      if (a === '#') return 1;
+      if (b === '#') return -1;
+      return a.localeCompare(b);
+    });
+    const mid = Math.ceil(keys.length / 2);
+    return {
+      leftLetters: keys.slice(0, mid),
+      rightLetters: keys.slice(mid),
+    };
+  }, [brandsMap]);
 
   const filterBrands = (letter: string) => {
-    const list = BRANDS_BY_LETTER[letter] || [];
+    const list = brandsMap[letter] || [];
     if (!brandSearch.trim()) return list;
     return list.filter(b => b.toLowerCase().includes(brandSearch.toLowerCase()));
   };
@@ -209,8 +250,8 @@ export default function BrandsPage() {
               maxWidth: 1000,
             }}
           >
-            <div>{renderColumn(LEFT_LETTERS)}</div>
-            <div>{renderColumn(RIGHT_LETTERS)}</div>
+            <div>{renderColumn(leftLetters)}</div>
+            <div>{renderColumn(rightLetters)}</div>
           </div>
         </main>
 
