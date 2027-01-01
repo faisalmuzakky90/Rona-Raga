@@ -8,6 +8,7 @@ import { StoreSidebar, StoreHeader, StoreFooter } from '@/components/StoreShell'
 import { PRODUCTS, Product, fetchCatalogProducts, getAllProducts, isOutOfStock, formatRupiah } from '@/lib/products';
 import { useStore } from '@/context/StoreContext';
 import { Spinner, useToast } from '@/app/_components/StoreUX';
+import { StarRating } from '@/components/StarRating';
 
 const INITIAL_REVIEWS = [
   {
@@ -59,6 +60,7 @@ function ProductDetailContent() {
   const [userRating, setUserRating] = useState(0);
   const [reviewText, setReviewText] = useState('');
   const [reviews, setReviews] = useState(INITIAL_REVIEWS);
+  const [hasApiReviews, setHasApiReviews] = useState(false);
   const [submittingReview, setSubmittingReview] = useState(false);
 
   const sizeOptions =
@@ -99,6 +101,7 @@ function ProductDetailContent() {
           })
         );
         setReviews(mapped);
+        setHasApiReviews(true);
       })
       .catch(() => {
         // Keep fallback reviews if API/migration is not yet available
@@ -108,6 +111,11 @@ function ProductDetailContent() {
       active = false;
     };
   }, [params?.id, activeSize.label]);
+
+  const averageRating =
+    hasApiReviews && reviews.length > 0
+      ? reviews.reduce((sum, r) => sum + (Number.isFinite(r.rating) ? r.rating : 0), 0) / reviews.length
+      : Number(product.rating) || 0;
 
   const addCurrentToCart = () => {
     addToCart({
@@ -189,7 +197,16 @@ function ProductDetailContent() {
       return;
     }
 
-    const rating = userRating >= 1 && userRating <= 5 ? userRating : 5;
+    if (!Number.isInteger(userRating) || userRating < 1 || userRating > 5) {
+      toast({
+        tone: 'error',
+        title: 'Rating belum dipilih',
+        message: 'Pilih rating antara 1 sampai 5 bintang sebelum mengirim ulasan.',
+      });
+      return;
+    }
+
+    const rating = userRating;
     setSubmittingReview(true);
 
     try {
@@ -225,6 +242,7 @@ function ProductDetailContent() {
         },
         ...prev,
       ]);
+      setHasApiReviews(true);
       setReviewText('');
       setUserRating(0);
       toast({
@@ -577,10 +595,18 @@ function ProductDetailContent() {
           <section style={{ maxWidth: 860, backgroundColor: '#fcfbfd', border: '1px solid #e5dce2', borderRadius: 10, padding: 28, marginBottom: 28 }}>
             <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 26, margin: '0 0 14px 0' }}>Review</h2>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
-              <span style={{ fontSize: 42, fontWeight: 700 }}>{product.rating}</span>
+              <span style={{ fontSize: 42, fontWeight: 700 }}>{averageRating.toFixed(1)}</span>
               <div>
-                <div style={{ color: '#e4be44', fontSize: 22 }}>★★★★★</div>
-                <div style={{ fontSize: 12, color: '#665b63' }}>2463 out of 2472 recommend this product</div>
+                <StarRating
+                  value={averageRating}
+                  size={22}
+                  ariaLabel={`Rating rata-rata ${averageRating.toFixed(1)} dari 5`}
+                />
+                <div style={{ fontSize: 12, color: '#665b63', marginTop: 2 }}>
+                  {hasApiReviews
+                    ? `Based on ${reviews.length} customer ${reviews.length === 1 ? 'review' : 'reviews'}`
+                    : '2463 out of 2472 recommend this product'}
+                </div>
               </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 16 }}>
@@ -607,23 +633,19 @@ function ProductDetailContent() {
             <div style={{ fontSize: 13, color: '#665b63', marginBottom: 14 }}>Satisfied with the product? Share your honest review.</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
               <span style={{ fontWeight: 600, fontSize: 14 }}>Your Review:</span>
-              {[1, 2, 3, 4, 5].map(star => (
-                <button
-                  key={star}
-                  type="button"
-                  onClick={() => setUserRating(star)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontSize: 24,
-                    color: star <= userRating ? '#e4be44' : '#9d8994',
-                    padding: 0,
-                  }}
-                >
-                  ★
-                </button>
-              ))}
+              <StarRating
+                value={userRating}
+                size={24}
+                inactiveColor="#9d8994"
+                interactive
+                onChange={setUserRating}
+                ariaLabel="Pilih rating 1 sampai 5 bintang"
+              />
+              {userRating > 0 && (
+                <span style={{ fontSize: 13, color: '#665b63', fontWeight: 600 }}>
+                  {userRating}/5
+                </span>
+              )}
             </div>
             <textarea
               value={reviewText}
