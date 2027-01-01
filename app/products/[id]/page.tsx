@@ -59,6 +59,7 @@ function ProductDetailContent() {
   const [userRating, setUserRating] = useState(0);
   const [reviewText, setReviewText] = useState('');
   const [reviews, setReviews] = useState(INITIAL_REVIEWS);
+  const [submittingReview, setSubmittingReview] = useState(false);
 
   const sizeOptions =
     Array.isArray(product?.sizes) && product.sizes.length > 0
@@ -72,6 +73,41 @@ function ProductDetailContent() {
   };
   const activePrice = typeof activeSize.price === 'number' && Number.isFinite(activeSize.price) ? activeSize.price : 0;
   const subtotal = activePrice * qty;
+
+  useEffect(() => {
+    const productId = params?.id;
+    if (!productId) return;
+    let active = true;
+
+    void fetch(`/api/products/${encodeURIComponent(productId)}/reviews`, {
+      cache: 'no-store',
+    })
+      .then(async res => {
+        if (!res.ok) return null;
+        const json = await res.json().catch(() => null);
+        return json?.success && Array.isArray(json.data) ? json.data : null;
+      })
+      .then(rows => {
+        if (!active || !rows || rows.length === 0) return;
+        const mapped = rows.map(
+          (r: { reviewer_name?: string; rating?: number; comment?: string }) => ({
+            name: r.reviewer_name || 'Pelanggan Rona Raga',
+            avatar: '/images/avatar-mamira.png',
+            rating: typeof r.rating === 'number' ? r.rating : 5,
+            variant: activeSize.label,
+            text: r.comment || '',
+          })
+        );
+        setReviews(mapped);
+      })
+      .catch(() => {
+        // Keep fallback reviews if API/migration is not yet available
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [params?.id, activeSize.label]);
 
   const addCurrentToCart = () => {
     addToCart({
@@ -129,21 +165,82 @@ function ProductDetailContent() {
     router.push('/checkout');
   };
 
-  const handleSendReview = (e: React.FormEvent) => {
+  const handleSendReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reviewText.trim()) return;
-    setReviews([
-      {
-        name: 'Alya Putri',
-        avatar: '/images/avatar-mamira.png',
-        rating: userRating || 5.0,
-        variant: activeSize.label,
-        text: reviewText,
-      },
-      ...reviews,
-    ]);
-    setReviewText('');
-    setUserRating(0);
+    if (submittingReview) return;
+
+    if (!isLoggedIn) {
+      toast({
+        tone: 'error',
+        title: 'Perlu login',
+        message: 'Silakan login terlebih dahulu untuk mengirim ulasan.',
+        action: { label: 'Login', href: '/login' },
+      });
+      return;
+    }
+
+    const trimmed = reviewText.trim();
+    if (!trimmed) {
+      toast({
+        tone: 'error',
+        title: 'Ulasan kosong',
+        message: 'Tulis pengalamanmu terlebih dahulu sebelum mengirim ulasan.',
+      });
+      return;
+    }
+
+    const rating = userRating >= 1 && userRating <= 5 ? userRating : 5;
+    setSubmittingReview(true);
+
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(product.id)}/reviews`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating, comment: trimmed }),
+      });
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        toast({
+          tone: 'error',
+          title: 'Gagal mengirim ulasan',
+          message: json?.message || 'Terjadi kesalahan saat menyimpan ulasan.',
+        });
+        return;
+      }
+
+      const saved = json.data as {
+        reviewer_name?: string;
+        rating?: number;
+        comment?: string;
+      };
+
+      setReviews(prev => [
+        {
+          name: saved?.reviewer_name || 'Pelanggan Rona Raga',
+          avatar: '/images/avatar-mamira.png',
+          rating: typeof saved?.rating === 'number' ? saved.rating : rating,
+          variant: activeSize.label,
+          text: saved?.comment || trimmed,
+        },
+        ...prev,
+      ]);
+      setReviewText('');
+      setUserRating(0);
+      toast({
+        tone: 'success',
+        title: 'Ulasan terkirim',
+        message: 'Terima kasih sudah berbagi ulasan produk ini.',
+      });
+    } catch {
+      toast({
+        tone: 'error',
+        title: 'Gagal mengirim ulasan',
+        message: 'Tidak dapat terhubung ke server. Coba lagi nanti.',
+      });
+    } finally {
+      setSubmittingReview(false);
+    }
   };
 
   const peopleAlsoBuy = products.filter(p => p.id !== product.id).slice(0, 3);
@@ -549,6 +646,7 @@ function ProductDetailContent() {
               </span>
               <button
                 type="submit"
+                disabled={submittingReview}
                 style={{
                   backgroundColor: '#6d3b47',
                   color: '#fcfbfd',
@@ -557,10 +655,11 @@ function ProductDetailContent() {
                   padding: '10px 24px',
                   fontWeight: 600,
                   fontSize: 14,
-                  cursor: 'pointer',
+                  cursor: submittingReview ? 'not-allowed' : 'pointer',
+                  opacity: submittingReview ? 0.7 : 1,
                 }}
               >
-                Send review
+                {submittingReview ? 'Sending...' : 'Send review'}
               </button>
             </div>
           </form>
