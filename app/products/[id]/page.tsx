@@ -59,11 +59,55 @@ function ProductDetailContent() {
   const [userRating, setUserRating] = useState(0);
   const [reviewText, setReviewText] = useState('');
   const [reviews, setReviews] = useState(INITIAL_REVIEWS);
+  const [submittingReview, setSubmittingReview] = useState(false);
 
-  const activeSize = product.sizes
-    ? product.sizes[selectedSize]
-    : { label: product.volume, price: product.price, originalPrice: product.originalPrice };
-  const subtotal = activeSize.price * qty;
+  const sizeOptions =
+    Array.isArray(product?.sizes) && product.sizes.length > 0
+      ? product.sizes
+      : [{ label: product.volume || 'Standard', price: product.price ?? 0, originalPrice: product.originalPrice }];
+  const safeSelectedSize = selectedSize < sizeOptions.length ? selectedSize : 0;
+  const activeSize = sizeOptions[safeSelectedSize] ?? {
+    label: product.volume || 'Standard',
+    price: product.price ?? 0,
+    originalPrice: product.originalPrice,
+  };
+  const activePrice = typeof activeSize.price === 'number' && Number.isFinite(activeSize.price) ? activeSize.price : 0;
+  const subtotal = activePrice * qty;
+
+  useEffect(() => {
+    const productId = params?.id;
+    if (!productId) return;
+    let active = true;
+
+    void fetch(`/api/products/${encodeURIComponent(productId)}/reviews`, {
+      cache: 'no-store',
+    })
+      .then(async res => {
+        if (!res.ok) return null;
+        const json = await res.json().catch(() => null);
+        return json?.success && Array.isArray(json.data) ? json.data : null;
+      })
+      .then(rows => {
+        if (!active || !rows || rows.length === 0) return;
+        const mapped = rows.map(
+          (r: { reviewer_name?: string; rating?: number; comment?: string }) => ({
+            name: r.reviewer_name || 'Pelanggan Rona Raga',
+            avatar: '/images/avatar-mamira.png',
+            rating: typeof r.rating === 'number' ? r.rating : 5,
+            variant: activeSize.label,
+            text: r.comment || '',
+          })
+        );
+        setReviews(mapped);
+      })
+      .catch(() => {
+        // Keep fallback reviews if API/migration is not yet available
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [params?.id, activeSize.label]);
 
   const addCurrentToCart = () => {
     addToCart({
@@ -121,21 +165,82 @@ function ProductDetailContent() {
     router.push('/checkout');
   };
 
-  const handleSendReview = (e: React.FormEvent) => {
+  const handleSendReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reviewText.trim()) return;
-    setReviews([
-      {
-        name: 'Alya Putri',
-        avatar: '/images/avatar-mamira.png',
-        rating: userRating || 5.0,
-        variant: activeSize.label,
-        text: reviewText,
-      },
-      ...reviews,
-    ]);
-    setReviewText('');
-    setUserRating(0);
+    if (submittingReview) return;
+
+    if (!isLoggedIn) {
+      toast({
+        tone: 'error',
+        title: 'Perlu login',
+        message: 'Silakan login terlebih dahulu untuk mengirim ulasan.',
+        action: { label: 'Login', href: '/login' },
+      });
+      return;
+    }
+
+    const trimmed = reviewText.trim();
+    if (!trimmed) {
+      toast({
+        tone: 'error',
+        title: 'Ulasan kosong',
+        message: 'Tulis pengalamanmu terlebih dahulu sebelum mengirim ulasan.',
+      });
+      return;
+    }
+
+    const rating = userRating >= 1 && userRating <= 5 ? userRating : 5;
+    setSubmittingReview(true);
+
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(product.id)}/reviews`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating, comment: trimmed }),
+      });
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.success) {
+        toast({
+          tone: 'error',
+          title: 'Gagal mengirim ulasan',
+          message: json?.message || 'Terjadi kesalahan saat menyimpan ulasan.',
+        });
+        return;
+      }
+
+      const saved = json.data as {
+        reviewer_name?: string;
+        rating?: number;
+        comment?: string;
+      };
+
+      setReviews(prev => [
+        {
+          name: saved?.reviewer_name || 'Pelanggan Rona Raga',
+          avatar: '/images/avatar-mamira.png',
+          rating: typeof saved?.rating === 'number' ? saved.rating : rating,
+          variant: activeSize.label,
+          text: saved?.comment || trimmed,
+        },
+        ...prev,
+      ]);
+      setReviewText('');
+      setUserRating(0);
+      toast({
+        tone: 'success',
+        title: 'Ulasan terkirim',
+        message: 'Terima kasih sudah berbagi ulasan produk ini.',
+      });
+    } catch {
+      toast({
+        tone: 'error',
+        title: 'Gagal mengirim ulasan',
+        message: 'Tidak dapat terhubung ke server. Coba lagi nanti.',
+      });
+    } finally {
+      setSubmittingReview(false);
+    }
   };
 
   const peopleAlsoBuy = products.filter(p => p.id !== product.id).slice(0, 3);
@@ -197,12 +302,12 @@ function ProductDetailContent() {
                 <span style={{ fontWeight: 700, fontSize: 16 }}>{product.rating}</span>
               </div>
               <div style={{ fontSize: 13, color: '#665b63', marginBottom: 16 }}>
-                {product.recommendCount.toLocaleString('id-ID')} people recommend this · See review
+                {(product.recommendCount ?? 0).toLocaleString('id-ID')} people recommend this · See review
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
                 <span style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: 28, color: '#6d3b47' }}>
-                  {formatRupiah(activeSize.price)}
+                  {formatRupiah(activePrice)}
                 </span>
                 {activeSize.originalPrice && (
                   <span style={{ fontSize: 16, color: '#9b969a', textDecoration: 'line-through' }}>
@@ -225,15 +330,15 @@ function ProductDetailContent() {
               <div style={{ marginBottom: 20 }}>
                 <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 8 }}>Size</div>
                 <div style={{ display: 'flex', gap: 10 }}>
-                  {(product.sizes || [{ label: product.volume, price: product.price }]).map((s, idx) => (
+                  {sizeOptions.map((s, idx) => (
                     <button
-                      key={s.label}
+                      key={`${s.label}-${idx}`}
                       onClick={() => setSelectedSize(idx)}
                       style={{
                         padding: '8px 18px',
                         borderRadius: 6,
-                        border: selectedSize === idx ? '1.5px solid #6d3b47' : '1px solid #d9ccd3',
-                        backgroundColor: selectedSize === idx ? '#f3ebef' : '#fcfbfd',
+                        border: safeSelectedSize === idx ? '1.5px solid #6d3b47' : '1px solid #d9ccd3',
+                        backgroundColor: safeSelectedSize === idx ? '#f3ebef' : '#fcfbfd',
                         fontFamily: "'Montserrat', sans-serif",
                         fontWeight: 600,
                         fontSize: 14,
@@ -404,7 +509,7 @@ function ProductDetailContent() {
             <p style={{ fontSize: 15, lineHeight: 1.7, color: '#1f181d', marginBottom: 14 }}>
               {product.description}
             </p>
-            {product.benefits && (
+            {product.benefits && product.benefits.length > 0 && (
               <>
                 <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>Cocok buat semua jenis kulit.</div>
                 <ul style={{ paddingLeft: 18, fontSize: 14, color: '#665b63', lineHeight: 1.7, marginBottom: 24 }}>
@@ -415,7 +520,7 @@ function ProductDetailContent() {
               </>
             )}
 
-            {product.howToUse && (
+            {product.howToUse && product.howToUse.length > 0 && (
               <>
                 <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 26, marginBottom: 12 }}>
                   How to Use
@@ -541,6 +646,7 @@ function ProductDetailContent() {
               </span>
               <button
                 type="submit"
+                disabled={submittingReview}
                 style={{
                   backgroundColor: '#6d3b47',
                   color: '#fcfbfd',
@@ -549,10 +655,11 @@ function ProductDetailContent() {
                   padding: '10px 24px',
                   fontWeight: 600,
                   fontSize: 14,
-                  cursor: 'pointer',
+                  cursor: submittingReview ? 'not-allowed' : 'pointer',
+                  opacity: submittingReview ? 0.7 : 1,
                 }}
               >
-                Send review
+                {submittingReview ? 'Sending...' : 'Send review'}
               </button>
             </div>
           </form>
